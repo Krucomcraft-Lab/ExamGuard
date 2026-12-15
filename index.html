@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamGuard — ระบบคุมสอบ Google Form</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Sarabun', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+    }
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .exam-iframe {
+      width: 100%;
+      height: calc(100vh - 64px);
+      border: 0;
+      background: #ffffff;
+    }
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    }
+    .pulse-danger { animation: pulse-border 1.6s infinite; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <!-- Demo Mode Banner (ซ่อนอัตโนมัติเมื่อเชื่อมต่อ Google Apps Script จริง) -->
+  <div id="demo-banner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs sm:text-sm">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="flask-conical" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span><strong>โหมดทดลองใช้งาน (Demo Mode):</strong> ข้อมูลจำลองในเบราว์เซอร์ — ทดลองเข้าสู่ระบบด้วย <code class="bg-amber-100 px-1.5 py-0.5 rounded font-semibold">admin / admin1234</code> หรือ <code class="bg-amber-100 px-1.5 py-0.5 rounded font-semibold">teacher1 / 123456</code></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-open-api-config" type="button" class="px-2.5 py-1 rounded-md bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-medium transition text-xs cursor-pointer">
+          ตั้งค่า API Apps Script
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 1: LOGIN / LANDING ==================== -->
+  <main id="view-login" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+      <!-- Left: Brand & Student Quick Join -->
+      <section class="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-xl">
+        <div>
+          <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-medium mb-6">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>ExamGuard Proctoring System</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-snug mb-3">
+            ระบบคุมสอบออนไลน์<br />ครอบทับ Google Form
+          </h1>
+          <p class="text-slate-300 text-sm leading-relaxed mb-6">
+            บังคับโหมดเต็มหน้าจอ นับเวลาสะสมเมื่อสลับแท็บหรือย่อโปรแกรม ล็อกระบบอัตโนมัติพร้อมรหัสสุ่ม One-Time PIN 6 หลักสำหรับครูผู้คุมสอบ
+          </p>
+
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+            <label for="quick-exam-code" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+              สำหรับนักเรียน: กรอกรหัสห้องสอบ
+            </label>
+            <div class="flex gap-2">
+              <input id="quick-exam-code" type="text" placeholder="เช่น EX1001" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-600 px-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase" />
+              <button id="btn-join-exam-code" type="button" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm transition shrink-0 cursor-pointer">
+                เข้าห้องสอบ
+              </button>
+            </div>
+            <button id="btn-demo-student-quick" type="button" class="hidden mt-2.5 w-full py-1.5 rounded-lg bg-slate-700/70 hover:bg-slate-700 text-emerald-300 text-xs font-medium transition cursor-pointer">
+              ทดลองเข้าห้องสอบตัวอย่าง (รหัส EX1001)
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span>GitHub Pages + Google Apps Script</span>
+          <span id="connection-badge" class="inline-flex items-center gap-1.5 text-amber-300">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> Demo Mode
+          </span>
+        </div>
+      </section>
+
+      <!-- Right: Staff Login (Teacher / Admin) -->
+      <section class="bg-white rounded-2xl p-6 sm:p-8 shadow-xl border border-slate-200 flex flex-col justify-center">
+        <div class="mb-6">
+          <h2 class="text-xl font-bold text-slate-900">เข้าสู่ระบบหลังบ้าน</h2>
+          <p class="text-sm text-slate-500 mt-1">สำหรับคุณครูผู้สอน และผู้ดูแลระบบ (Admin)</p>
+        </div>
+
+        <form id="form-login" class="space-y-4">
+          <div>
+            <label for="login-username" class="block text-sm font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+            <input id="login-username" type="text" required autocomplete="username" placeholder="กรอกชื่อผู้ใช้" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่าน (Password)</label>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+          <button id="btn-login-submit" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>เข้าสู่ระบบ</span>
+          </button>
+        </form>
+
+        <div id="demo-quick-logins" class="hidden mt-5 pt-5 border-t border-slate-100">
+          <p class="text-xs text-slate-500 mb-2">ทางลัดเข้าสู่ระบบ (Demo Mode):</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-quick-teacher" type="button" class="py-2 px-3 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition cursor-pointer">
+              เข้าเป็น คุณครู (teacher1)
+            </button>
+            <button id="btn-quick-admin" type="button" class="py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              เข้าเป็น Admin
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 2: ADMIN DASHBOARD ==================== -->
+  <div id="view-admin" class="hidden min-h-screen flex flex-col">
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow">
+      <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center shrink-0">
+            <i data-lucide="shield" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="truncate">
+            <div class="font-bold text-sm sm:text-base leading-tight truncate">ExamGuard Admin</div>
+            <div id="admin-user-label" class="text-xs text-slate-400 truncate">ผู้ดูแลระบบหลัก</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-admin-chpass" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
+            เปลี่ยนรหัสผ่าน
+          </button>
+          <button id="btn-admin-logout" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold transition cursor-pointer">
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+      <!-- KPI Row -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">บัญชีคุณครูทั้งหมด</div>
+          <div id="admin-stat-teachers" class="text-3xl font-bold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">ชุดข้อสอบในระบบ</div>
+          <div id="admin-stat-exams" class="text-3xl font-bold text-indigo-600 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">ประวัติการเข้าสอบทั้งหมด</div>
+          <div id="admin-stat-sessions" class="text-3xl font-bold text-emerald-600 mt-1">0</div>
+        </div>
+      </section>
+
+      <!-- User Management Card -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">จัดการบัญชีคุณครูและผู้ดูแลระบบ</h2>
+            <p class="text-xs text-slate-500 mt-0.5">เฉพาะ Admin เท่านั้นที่สามารถเพิ่ม แก้ไข หรือระงับบัญชีคุณครูได้</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-admin-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              รีเฟรช
+            </button>
+            <button id="btn-open-create-user" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>สร้างบัญชีครูใหม่</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">ชื่อ-สกุล</th>
+                <th class="px-4 py-3 font-semibold">ชื่อผู้ใช้</th>
+                <th class="px-4 py-3 font-semibold">สิทธิ์</th>
+                <th class="px-4 py-3 font-semibold">สถานะ</th>
+                <th class="px-4 py-3 font-semibold text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 3: TEACHER DASHBOARD ==================== -->
+  <div id="view-teacher" class="hidden min-h-screen flex flex-col">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="truncate">
+            <div class="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">ExamGuard Teacher</div>
+            <div id="teacher-user-label" class="text-xs text-slate-500 truncate">คุณครูผู้สอน</div>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-1.5 shrink-0">
+          <button id="tab-teacher-exams" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 cursor-pointer">
+            ชุดข้อสอบของฉัน
+          </button>
+          <button id="tab-teacher-logs" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+            ตรวจสอบ Log & PIN
+          </button>
+          <button id="btn-teacher-chpass" type="button" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+            เปลี่ยนรหัสผ่าน
+          </button>
+          <button id="btn-teacher-logout" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">
+            ออก
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1">
+      <!-- Sub-view A: My Exams -->
+      <section id="teacher-panel-exams" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">ชุดข้อสอบของคุณ</h2>
+            <p class="text-xs sm:text-sm text-slate-500">ข้อมูลนี้แสดงเฉพาะชุดข้อสอบที่สร้างโดยบัญชีของคุณเท่านั้น</p>
+          </div>
+          <button id="btn-open-create-exam" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2 cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>สร้างห้องสอบใหม่</span>
+          </button>
+        </div>
+
+        <div id="teacher-exams-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- Sub-view B: Exam Logs & One-Time PIN -->
+      <section id="teacher-panel-logs" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[220px]">
+            <label for="select-log-exam" class="text-xs font-semibold text-slate-600 uppercase">เลือกวิชา:</label>
+            <select id="select-log-exam" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[200px] flex-1 max-w-md"></select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer">
+              <input id="toggle-auto-refresh" type="checkbox" class="rounded text-indigo-600" />
+              <span>รีเฟรชอัตโนมัติ (10 วิ)</span>
+            </label>
+            <button id="btn-refresh-logs" type="button" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>รีเฟรช</span>
+            </button>
+            <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>บันทึก Log (CSV)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Log KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-xl p-4 border border-slate-200">
+            <div class="text-xs text-slate-500">กำลังทำข้อสอบ</div>
+            <div id="log-kpi-progress" class="text-2xl font-bold text-indigo-600 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200">
+            <div class="text-xs text-slate-500">ส่งข้อสอบแล้ว</div>
+            <div id="log-kpi-done" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-amber-200 bg-amber-50/40">
+            <div class="text-xs text-amber-700 font-medium">รอครูปลดล็อก (มี PIN)</div>
+            <div id="log-kpi-locked" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-rose-200 bg-rose-50/40">
+            <div class="text-xs text-rose-700 font-medium">หมดสิทธิ์สอบถาวร</div>
+            <div id="log-kpi-perm" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- Log Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <input id="filter-log-search" type="text" placeholder="ค้นหาชื่อ-สกุล หรือห้อง..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="text-xs text-slate-500">รหัส PIN 6 หลักจะแสดงเฉพาะรายการที่นักเรียนถูกล็อก และเปลี่ยนใหม่ทุกครั้ง</div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">นักเรียน</th>
+                  <th class="px-4 py-3 font-semibold">ห้อง / เลขที่</th>
+                  <th class="px-4 py-3 font-semibold">ออกนอกเว็บ</th>
+                  <th class="px-4 py-3 font-semibold">หลุดเต็มจอ</th>
+                  <th class="px-4 py-3 font-semibold">ปลดล็อก</th>
+                  <th class="px-4 py-3 font-semibold">สถานะ</th>
+                  <th class="px-4 py-3 font-semibold">One-Time PIN</th>
+                  <th class="px-4 py-3 font-semibold text-right">ประวัติ</th>
+                </tr>
+              </thead>
+              <tbody id="teacher-logs-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 4: STUDENT EXAM ROOM ==================== -->
+  <div id="view-student" class="hidden min-h-screen bg-slate-100">
+
+    <!-- Sub-state A: Pre-Exam Registration -->
+    <div id="student-pre-exam" class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
+        <div class="flex items-center justify-between gap-2 mb-5">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+            <span>ห้องสอบออนไลน์</span>
+          </span>
+          <button id="btn-student-back-home" type="button" class="text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer">
+            กลับหน้าหลัก
+          </button>
+        </div>
+
+        <h1 id="pre-exam-subject" class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">กำลังโหลดข้อมูลห้องสอบ...</h1>
+        <p id="pre-exam-teacher" class="text-xs text-slate-500 mt-1"></p>
+
+        <div class="grid grid-cols-2 gap-3 my-5">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-xs text-slate-500">เวลาทำข้อสอบ</div>
+            <div id="pre-exam-duration" class="text-lg font-bold text-slate-900 mt-0.5">- นาที</div>
+          </div>
+          <div class="bg-amber-50 rounded-xl p-3 border border-amber-200">
+            <div class="text-xs text-amber-800">โควต้าออกนอกเว็บสะสม</div>
+            <div id="pre-exam-leave" class="text-lg font-bold text-amber-700 mt-0.5">- วินาที</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5 mb-5">
+          <div class="font-semibold text-slate-900">กติกาการเข้าสอบ:</div>
+          <p>1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ</p>
+          <p>2. หากสลับแท็บ ย่อหน้าต่าง หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
+          <p>3. หากเวลาสะสมหมด ระบบจะ<strong>ล็อกห้องสอบทันที</strong> ต้องให้ครูกรอกรหัสสุ่ม 6 หลักเพื่อปลดล็อก (ปลดล็อกได้สูงสุด 2 ครั้ง โดยเวลาจะลดลงครึ่งหนึ่งทุกรอบ)</p>
+          <p>4. เมื่อกดส่ง Google Form เสร็จ ให้กดปุ่ม "ออกจากห้องสอบ" แล้วพิมพ์คำว่า <strong>ส่งข้อสอบแล้ว</strong></p>
+        </div>
+
+        <form id="form-student-start" class="space-y-3.5">
+          <div>
+            <label for="st-name" class="block text-sm font-medium text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+            <input id="st-name" type="text" required placeholder="เช่น เด็กชายสมชาย ใจดี" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="st-class" class="block text-sm font-medium text-slate-700 mb-1">ห้องเรียน</label>
+              <input id="st-class" type="text" required placeholder="เช่น ม.3/1" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="st-no" class="block text-sm font-medium text-slate-700 mb-1">เลขที่</label>
+              <input id="st-no" type="text" required placeholder="เช่น 12" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div id="student-start-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+          <button id="btn-student-start" type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="maximize" class="w-4 h-4"></i>
+            <span>เริ่มทำข้อสอบ (เปิดเต็มหน้าจอ)</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Sub-state B: Active Exam Workspace -->
+    <div id="student-active-exam" class="hidden min-h-screen flex flex-col no-select">
+      <!-- Top Proctoring Bar -->
+      <header class="h-16 bg-slate-900 text-white px-3 sm:px-5 flex items-center justify-between gap-2 shadow-md z-20 shrink-0">
+        <div class="min-w-0 flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <div class="truncate">
+            <div id="bar-subject" class="font-bold text-xs sm:text-sm truncate">วิชา</div>
+            <div id="bar-student" class="text-[11px] text-slate-300 truncate">นักเรียน</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Exam Timer -->
+          <div class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-center">
+            <div class="text-[10px] text-slate-400 leading-none">เวลาสอบ</div>
+            <div id="bar-exam-timer" class="font-mono font-bold text-xs sm:text-sm text-white mt-0.5">45:00</div>
+          </div>
+
+          <!-- Cumulative Leave Quota -->
+          <div id="bar-leave-box" class="bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1 text-center">
+            <div class="text-[10px] text-amber-200 leading-none">โควต้าออกนอกเว็บ</div>
+            <div id="bar-leave-timer" class="font-mono font-bold text-xs sm:text-sm text-amber-300 mt-0.5">20 วิ</div>
+          </div>
+
+          <!-- Demo Only: Simulate Tab Leave -->
+          <button id="btn-demo-sim-leave" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer" title="จำลองการสลับแท็บเพื่อทดสอบนับถอยหลัง">
+            จำลองออกนอกเว็บ
+          </button>
+
+          <!-- Exit Exam Button -->
+          <button id="btn-open-exit-exam" type="button" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">ออกจากห้องสอบ</span>
+            <span class="sm:hidden">ออก</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Google Form Frame -->
+      <div class="flex-1 bg-white relative">
+        <iframe id="exam-form-iframe" class="exam-iframe" title="Google Form Exam" allow="fullscreen"></iframe>
+      </div>
+    </div>
+
+    <!-- Sub-state C: Exam Finished / Completed -->
+    <div id="student-finished" class="hidden min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-7 text-center">
+        <div id="finished-icon-wrap" class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+        </div>
+        <h2 id="finished-title" class="text-xl font-bold text-slate-900">ส่งข้อสอบเรียบร้อยแล้ว</h2>
+        <p id="finished-desc" class="text-sm text-slate-600 mt-2">ระบบได้บันทึกประวัติการเข้าสอบของคุณเรียบร้อยแล้ว</p>
+        <div id="finished-summary" class="mt-5 bg-slate-50 rounded-xl p-4 text-left text-xs text-slate-700 space-y-1.5 border border-slate-200"></div>
+        <button id="btn-finished-home" type="button" class="mt-6 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition cursor-pointer">
+          กลับหน้าหลัก
+        </button>
+      </div>
+    </div>
+
+    <!-- OVERLAY 1: Full Screen Warning (ยังไม่หักเวลาออกนอกเว็บ) -->
+    <div id="overlay-fullscreen" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+        <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="maximize-2" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">กรุณาเปิดโหมดเต็มหน้าจอ</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          ระบบตรวจพบว่าคุณออกจากโหมดเต็มหน้าจอ (Full Screen) <br />
+          <span class="text-amber-700 font-medium">ยังไม่หักเวลาออกนอกเว็บ</span> แต่ต้องกลับเข้าสู่โหมดเต็มหน้าจอเพื่อทำข้อสอบต่อ
+        </p>
+        <button id="btn-reenter-fullscreen" type="button" class="mt-6 w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="maximize" class="w-4 h-4"></i>
+          <span>กลับเข้าสู่โหมดเต็มหน้าจอ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- OVERLAY 2: Demo Simulated Leave Overlay -->
+    <div id="overlay-demo-leave" class="hidden fixed inset-0 z-50 bg-rose-950/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl p-6 text-center shadow-2xl border-2 border-rose-500">
+        <div class="text-xs font-bold uppercase tracking-wider text-rose-600 mb-2">จำลองสถานการณ์: ออกนอกหน้าเว็บ</div>
+        <div id="demo-leave-countdown" class="text-5xl font-mono font-extrabold text-rose-600 my-3">20</div>
+        <p class="text-sm text-slate-600">กำลังนับถอยหลังเวลาสะสมการออกนอกหน้าเว็บ...</p>
+        <button id="btn-demo-return-exam" type="button" class="mt-5 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm cursor-pointer">
+          กลับเข้าหน้าเว็บสอบทันที
+        </button>
+      </div>
+    </div>
+
+    <!-- OVERLAY 3: Disqualified / Locked Screen -->
+    <div id="overlay-locked" class="hidden fixed inset-0 z-[60] bg-rose-950/98 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 shadow-2xl border-2 border-rose-500 pulse-danger">
+        <div class="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="lock" class="w-8 h-8"></i>
+        </div>
+        <h2 id="lock-title" class="text-xl font-bold text-rose-700 text-center">หมดสิทธิ์สอบชั่วคราว (ระบบถูกล็อก)</h2>
+        <p id="lock-desc" class="text-sm text-slate-600 text-center mt-2 leading-relaxed">
+          เวลาสะสมการออกนอกหน้าเว็บของคุณหมดลงแล้ว ระบบได้ล็อกหน้าจอข้อสอบทันที
+        </p>
+
+        <div id="lock-student-meta" class="mt-4 bg-slate-50 rounded-xl p-3 text-xs text-slate-700 border border-slate-200 space-y-1"></div>
+
+        <!-- Teacher One-Time PIN Form (ซ่อนเมื่อหมดสิทธิ์ถาวร) -->
+        <form id="form-unlock-pin" class="mt-5 space-y-3">
+          <div>
+            <label for="input-unlock-pin" class="block text-xs font-semibold text-slate-700 mb-1">
+              รหัส PIN 6 หลักจากคุณครูผู้คุมสอบ (ใช้ได้ครั้งเดียว)
+            </label>
+            <input id="input-unlock-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="กรอกรหัส 6 หลัก" class="w-full text-center tracking-[0.4em] font-mono text-xl font-bold rounded-xl border border-slate-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+          <div id="unlock-pin-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-center"></div>
+          <button id="btn-submit-unlock" type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition cursor-pointer">
+            ยืนยันปลดล็อกสิทธิ์สอบ
+          </button>
+          <p id="lock-next-quota-note" class="text-[11px] text-slate-500 text-center"></p>
+        </form>
+
+        <!-- Permanent Lock Notice -->
+        <div id="permanent-lock-notice" class="hidden mt-5 bg-rose-50 border border-rose-200 rounded-xl p-4 text-center">
+          <p class="text-sm font-bold text-rose-800">ไม่สามารถปลดล็อกได้อีก</p>
+          <p class="text-xs text-rose-700 mt-1">คุณใช้สิทธิ์ปลดล็อกครบ 2 ครั้งและหมดเวลาออกนอกหน้าเว็บแล้ว กรุณาแจ้งครูผู้คุมสอบ</p>
+        </div>
+
+        <button id="btn-lock-back-demo" type="button" class="hidden mt-4 w-full py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+          สลับไปหน้าคุณครูเพื่อดูรหัส PIN (Demo Mode)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Exit Exam Confirmation (พิมพ์ "ส่งข้อสอบแล้ว") -->
+  <div id="modal-exit-exam" class="hidden fixed inset-0 z-[70] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900">ยืนยันการออกจากห้องสอบ</h3>
+      <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
+        ตรวจสอบให้แน่ใจว่าคุณกดปุ่ม <strong>"ส่ง (Submit)"</strong> ใน Google Form เรียบร้อยแล้ว จากนั้นพิมพ์คำว่า
+        <span class="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">ส่งข้อสอบแล้ว</span>
+        ลงในช่องด้านล่าง
+      </p>
+      <input id="input-exit-confirm" type="text" autocomplete="off" placeholder="พิมพ์คำว่า ส่งข้อสอบแล้ว" class="mt-4 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button id="btn-cancel-exit-exam" type="button" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold cursor-pointer">
+          ยกเลิก
+        </button>
+        <button id="btn-confirm-exit-exam" type="button" disabled class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold transition cursor-pointer">
+          ยืนยันออกจากห้องสอบ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Exam -->
+  <div id="modal-exam-form" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-exam-title" class="text-lg font-bold text-slate-900">สร้างห้องสอบใหม่</h3>
+        <button id="btn-close-exam-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-exam" class="space-y-4">
+        <input id="exam-edit-id" type="hidden" />
+        <div>
+          <label for="exam-subject" class="block text-sm font-medium text-slate-700 mb-1">ชื่อวิชา / ชื่อการสอบ</label>
+          <input id="exam-subject" type="text" required placeholder="เช่น สอบกลางภาค วิทยาการคำนวณ ม.3" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="exam-form-url" class="block text-sm font-medium text-slate-700 mb-1">ลิงก์ Google Form</label>
+          <input id="exam-form-url" type="text" required placeholder="https://docs.google.com/forms/d/e/.../viewform" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">ระบบจะปรับเป็นโหมดฝังหน้าเว็บให้อัตโนมัติ (ห้ามใช้ฟอร์มที่มีคำถามอัปโหลดไฟล์)</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="exam-duration" class="block text-sm font-medium text-slate-700 mb-1">เวลาทำข้อสอบ (นาที)</label>
+            <input id="exam-duration" type="number" min="1" max="300" required value="45" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="exam-max-leave" class="block text-sm font-medium text-slate-700 mb-1">เวลาออกนอกเว็บ (วินาที)</label>
+            <input id="exam-max-leave" type="number" min="4" max="600" required value="20" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input id="exam-active" type="checkbox" checked class="rounded text-indigo-600" />
+          <span>เปิดรับการสอบทันที</span>
+        </label>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="btn-cancel-exam-modal" type="button" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
+          <button id="btn-save-exam" type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">บันทึกห้องสอบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: QR Code & Share Link -->
+  <div id="modal-qr" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl text-center">
+      <h3 id="qr-modal-title" class="text-base font-bold text-slate-900">ลิงก์และ QR Code ห้องสอบ</h3>
+      <p id="qr-modal-code" class="text-xs font-mono text-indigo-600 font-semibold mt-1"></p>
+      <div id="qr-code-box" class="my-4 flex items-center justify-center p-3 bg-white border border-slate-200 rounded-xl min-h-[200px]"></div>
+      <div class="flex gap-2 mb-4">
+        <input id="qr-share-url" type="text" readonly class="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700" />
+        <button id="btn-copy-qr-url" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 cursor-pointer">คัดลอก</button>
+      </div>
+      <button id="btn-close-qr" type="button" class="w-full py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer">ปิด</button>
+    </div>
+  </div>
+
+  <!-- Modal: Student Event Timeline -->
+  <div id="modal-timeline" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 id="timeline-title" class="text-base font-bold text-slate-900">ประวัติเหตุการณ์ระหว่างสอบ</h3>
+          <p id="timeline-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="btn-close-timeline" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="timeline-body" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Admin Create/Edit User -->
+  <div id="modal-user-form" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-user-title" class="text-lg font-bold text-slate-900">สร้างบัญชีครูใหม่</h3>
+        <button id="btn-close-user-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-user" class="space-y-3.5">
+        <input id="user-edit-id" type="hidden" />
+        <div>
+          <label for="user-displayname" class="block text-sm font-medium text-slate-700 mb-1">ชื่อ-สกุล</label>
+          <input id="user-displayname" type="text" required placeholder="เช่น ครูสมศรี ใจดี" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="user-username-wrap">
+          <label for="user-username" class="block text-sm font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+          <input id="user-username" type="text" placeholder="ภาษาอังกฤษ/ตัวเลข เช่น teacher2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="user-password" id="user-password-label" class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+          <input id="user-password" type="password" placeholder="กรอกรหัสผ่าน" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="user-role-wrap">
+          <label for="user-role" class="block text-sm font-medium text-slate-700 mb-1">บทบาท</label>
+          <select id="user-role" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="teacher">คุณครู (Teacher)</option>
+            <option value="admin">ผู้ดูแลระบบ (Admin)</option>
+          </select>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="btn-cancel-user-modal" type="button" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
+          <button id="btn-save-user" type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Change Password -->
+  <div id="modal-chpass" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900 mb-4">เปลี่ยนรหัสผ่าน</h3>
+      <form id="form-chpass" class="space-y-3.5">
+        <div>
+          <label for="chpass-old" class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่านเดิม</label>
+          <input id="chpass-old" type="password" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="chpass-new" class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+          <input id="chpass-new" type="password" required minlength="6" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="btn-cancel-chpass" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Generic Action -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">ยืนยันการดำเนินการ</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-2"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="btn-confirm-no" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
+        <button id="btn-confirm-yes" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: API Config (Demo Mode Helper) -->
+  <div id="modal-api-config" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900">ตั้งค่า Google Apps Script Web App URL</h3>
+      <p class="text-xs text-slate-500 mt-1">วางลิงก์ Web App URL (ลงท้ายด้วย /exec) เพื่อเชื่อมต่อ Google Sheets จริง หรือเว้นว่างเพื่อใช้ Demo Mode</p>
+      <input id="input-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-3 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="btn-close-api-config" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
+        <button id="btn-save-api-config" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">บันทึกและรีโหลด</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * การตั้งค่าเชื่อมต่อ Google Apps Script
+     * นำ Web App URL ที่ได้จากการ Deploy Code.gs มาวางใน API_URL ด้านล่าง
+     * (ถ้าเว้นว่าง "" ระบบจะทำงานในโหมดทดลองใช้งาน Demo Mode อัตโนมัติ)
+     * =========================================================================
+     */
+    const CONFIG = {
+      API_URL: "https://script.google.com/macros/s/AKfycbwHVZytB8Xjd1VqZ97sdVqAw4pVoehe8BeCqgQo_4f9UXzH4QmlbhNLssLO32CHZb0_0Q/exec"
+    };
+
+    /* -------------------- Safe Storage Helpers -------------------- */
+    const storage = {
+      get(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+      },
+      set(key, val) {
+        try { localStorage.setItem(key, val); } catch (e) {}
+      },
+      remove(key) {
+        try { localStorage.removeItem(key); } catch (e) {}
+      }
+    };
+
+    function getActiveApiUrl() {
+      const override = storage.get('eg_api_url_override');
+      return (CONFIG.API_URL || override || '').trim();
+    }
+
+    function isDemoMode() {
+      return !getActiveApiUrl();
+    }
+
+    /* -------------------- Demo Mock Backend (In-Browser) -------------------- */
+    const DEMO_DB_KEY = 'eg_demo_db_v1';
+
+    function getDemoDb() {
+      let db = null;
+      try { db = JSON.parse(storage.get(DEMO_DB_KEY) || 'null'); } catch (e) { db = null; }
+      if (!db) {
+        db = {
+          users: [
+            { userId: 'USR_ADMIN', username: 'admin', password: 'admin1234', displayName: 'ผู้ดูแลระบบหลัก (Admin)', role: 'admin', status: 'active', createdAt: new Date().toISOString() },
+            { userId: 'USR_T1', username: 'teacher1', password: '123456', displayName: 'ครูสมชาย วิทยาการ', role: 'teacher', status: 'active', createdAt: new Date().toISOString() }
+          ],
+          exams: [
+            {
+              examId: 'EX1001',
+              teacherId: 'USR_T1',
+              teacherName: 'ครูสมชาย วิทยาการ',
+              subjectName: 'แบบทดสอบกลางภาค วิทยาการคำนวณ (ตัวอย่าง)',
+              formUrl: 'DEMO_FORM',
+              examDurationMin: 30,
+              maxLeaveSec: 12,
+              isActive: true,
+              createdAt: new Date().toISOString()
+            }
+          ],
+          logs: []
+        };
+        saveDemoDb(db);
+      }
+      return db;
+    }
+
+    function saveDemoDb(db) {
+      storage.set(DEMO_DB_KEY, JSON.stringify(db));
+    }
+
+    function demoGenPin(usedPins) {
+      const used = usedPins || [];
+      let pin = '';
+      for (let i = 0; i < 30; i++) {
+        pin = String(Math.floor(100000 + Math.random() * 900000));
+        if (!used.includes(pin)) break;
+      }
+      return pin;
+    }
+
+    function demoApiCall(payload) {
+      const db = getDemoDb();
+      const action = payload.action;
+      const token = payload.token || '';
+      const sessionUser = db.users.find(u => ('DEMO_' + u.userId) === token) || null;
+
+      if (action === 'login') {
+        const u = db.users.find(x => x.username.toLowerCase() === String(payload.username || '').trim().toLowerCase());
+        if (!u || u.password !== payload.password) return { ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+        if (u.status !== 'active') return { ok: false, error: 'บัญชีนี้ถูกระงับการใช้งาน' };
+        return {
+          ok: true,
+          token: 'DEMO_' + u.userId,
+          user: { userId: u.userId, username: u.username, displayName: u.displayName, role: u.role }
+        };
+      }
+      if (action === 'logout') return { ok: true };
+      if (action === 'me') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        return { ok: true, user: { userId: sessionUser.userId, username: sessionUser.username, displayName: sessionUser.displayName, role: sessionUser.role } };
+      }
+      if (action === 'changePassword') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        if (sessionUser.password !== payload.oldPassword) return { ok: false, error: 'รหัสผ่านเดิมไม่ถูกต้อง' };
+        sessionUser.password = payload.newPassword;
+        saveDemoDb(db);
+        return { ok: true };
+      }
+
+      // Admin
+      if (action === 'adminListUsers') {
+        if (!sessionUser || sessionUser.role !== 'admin') return { ok: false, error: 'ไม่มีสิทธิ์เข้าถึง' };
+        return {
+          ok: true,
+          users: db.users.map(u => ({ userId: u.userId, username: u.username, displayName: u.displayName, role: u.role, status: u.status, createdAt: u.createdAt })),
+          stats: {
+            totalTeachers: db.users.filter(u => u.role === 'teacher').length,
+            totalExams: db.exams.length,
+            totalSessions: db.logs.length
+          }
+        };
+      }
+      if (action === 'adminCreateUser') {
+        if (!sessionUser || sessionUser.role !== 'admin') return { ok: false, error: 'ไม่มีสิทธิ์เข้าถึง' };
+        const uname = String(payload.username || '').trim().toLowerCase();
+        if (!uname || db.users.some(u => u.username === uname)) return { ok: false, error: 'ชื่อผู้ใช้ไม่ถูกต้องหรือซ้ำในระบบ' };
+        const nu = {
+          userId: 'USR_' + Math.floor(1000 + Math.random() * 9000),
+          username: uname,
+          password: payload.password,
+          displayName: String(payload.displayName || '').trim(),
+          role: payload.role === 'admin' ? 'admin' : 'teacher',
+          status: 'active',
+          createdAt: new Date().toISOString()
+        };
+        db.users.push(nu);
+        saveDemoDb(db);
+        return { ok: true, user: nu };
+      }
+      if (action === 'adminUpdateUser') {
+        if (!sessionUser || sessionUser.role !== 'admin') return { ok: false, error: 'ไม่มีสิทธิ์เข้าถึง' };
+        const u = db.users.find(x => x.userId === payload.userId);
+        if (!u) return { ok: false, error: 'ไม่พบผู้ใช้' };
+        if (payload.displayName) u.displayName = payload.displayName;
+        if (payload.status) u.status = payload.status;
+        if (payload.newPassword && payload.newPassword.length >= 6) u.password = payload.newPassword;
+        saveDemoDb(db);
+        return { ok: true };
+      }
+      if (action === 'adminDeleteUser') {
+        if (!sessionUser || sessionUser.role !== 'admin') return { ok: false, error: 'ไม่มีสิทธิ์เข้าถึง' };
+        if (payload.userId === sessionUser.userId) return { ok: false, error: 'ไม่สามารถลบบัญชีตัวเองได้' };
+        db.users = db.users.filter(x => x.userId !== payload.userId);
+        saveDemoDb(db);
+        return { ok: true };
+      }
+
+      // Teacher Exams
+      if (action === 'listMyExams') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        return { ok: true, exams: db.exams.filter(e => e.teacherId === sessionUser.userId).slice().reverse() };
+      }
+      if (action === 'createExam') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        const ex = {
+          examId: 'EX' + Math.floor(100000 + Math.random() * 900000),
+          teacherId: sessionUser.userId,
+          teacherName: sessionUser.displayName,
+          subjectName: String(payload.subjectName || '').trim(),
+          formUrl: String(payload.formUrl || '').trim(),
+          examDurationMin: Math.max(1, parseInt(payload.examDurationMin, 10) || 45),
+          maxLeaveSec: Math.max(4, parseInt(payload.maxLeaveSec, 10) || 20),
+          isActive: payload.isActive !== false,
+          createdAt: new Date().toISOString()
+        };
+        db.exams.push(ex);
+        saveDemoDb(db);
+        return { ok: true, exam: ex };
+      }
+      if (action === 'updateExam') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        const ex = db.exams.find(e => e.examId === payload.examId && e.teacherId === sessionUser.userId);
+        if (!ex) return { ok: false, error: 'ไม่พบชุดข้อสอบ' };
+        if (payload.subjectName !== undefined) ex.subjectName = payload.subjectName;
+        if (payload.formUrl !== undefined) ex.formUrl = payload.formUrl;
+        if (payload.examDurationMin !== undefined) ex.examDurationMin = Number(payload.examDurationMin);
+        if (payload.maxLeaveSec !== undefined) ex.maxLeaveSec = Number(payload.maxLeaveSec);
+        if (payload.isActive !== undefined) ex.isActive = Boolean(payload.isActive);
+        saveDemoDb(db);
+        return { ok: true };
+      }
+      if (action === 'deleteExam') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        db.exams = db.exams.filter(e => !(e.examId === payload.examId && e.teacherId === sessionUser.userId));
+        saveDemoDb(db);
+        return { ok: true };
+      }
+      if (action === 'getExamLogs') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        const logs = db.logs.filter(l => l.examId === payload.examId && l.teacherId === sessionUser.userId).slice().reverse();
+        return { ok: true, logs };
+      }
+
+      // Public Student Endpoints
+      if (action === 'getPublicExam') {
+        const ex = db.exams.find(e => e.examId.toUpperCase() === String(payload.examId || '').trim().toUpperCase());
+        if (!ex) return { ok: false, error: 'ไม่พบห้องสอบรหัสนี้' };
+        if (!ex.isActive) return { ok: false, error: 'ห้องสอบนี้ปิดรับการสอบแล้ว' };
+        return {
+          ok: true,
+          exam: {
+            examId: ex.examId,
+            teacherName: ex.teacherName,
+            subjectName: ex.subjectName,
+            examDurationMin: ex.examDurationMin,
+            maxLeaveSec: ex.maxLeaveSec
+          }
+        };
+      }
+      if (action === 'startExam') {
+        const ex = db.exams.find(e => e.examId.toUpperCase() === String(payload.examId || '').trim().toUpperCase());
+        if (!ex || !ex.isActive) return { ok: false, error: 'ไม่พบห้องสอบหรือปิดรับการสอบแล้ว' };
+        const existing = db.logs.slice().reverse().find(l =>
+          l.examId === ex.examId &&
+          l.studentClass === payload.studentClass &&
+          l.studentNo === payload.studentNo &&
+          (l.status === 'PERMANENT_LOCK' || l.status === 'LOCKED_1' || l.status === 'LOCKED_2')
+        );
+        if (existing) {
+          return {
+            ok: true,
+            restored: true,
+            session: {
+              logId: existing.logId,
+              status: existing.status,
+              unlockCount: existing.unlockCount,
+              remainingLeaveSec: existing.remainingLeaveSec,
+              leaveCount: existing.leaveCount,
+              totalLeaveSec: existing.totalLeaveSec,
+              fullscreenExitCount: existing.fullscreenExitCount,
+              formUrl: existing.status === 'PERMANENT_LOCK' ? '' : ex.formUrl,
+              examDurationMin: ex.examDurationMin,
+              maxLeaveSec: ex.maxLeaveSec
+            }
+          };
+        }
+        const log = {
+          logId: 'LOG_' + Math.floor(100000 + Math.random() * 900000),
+          examId: ex.examId,
+          teacherId: ex.teacherId,
+          studentName: payload.studentName,
+          studentClass: payload.studentClass,
+          studentNo: payload.studentNo,
+          startTime: new Date().toISOString(),
+          endTime: '',
+          leaveCount: 0,
+          totalLeaveSec: 0,
+          remainingLeaveSec: ex.maxLeaveSec,
+          fullscreenExitCount: 0,
+          unlockCount: 0,
+          status: 'IN_PROGRESS',
+          currentUnlockPin: '',
+          usedPins: [],
+          pinFailCount: 0,
+          pinLockedUntil: 0,
+          eventHistory: [{ at: new Date().toISOString(), type: 'START', detail: 'เริ่มทำข้อสอบ (เวลาออกนอกเว็บตั้งต้น ' + ex.maxLeaveSec + ' วินาที)' }]
+        };
+        db.logs.push(log);
+        saveDemoDb(db);
+        return {
+          ok: true,
+          restored: false,
+          session: {
+            logId: log.logId,
+            status: log.status,
+            unlockCount: 0,
+            remainingLeaveSec: ex.maxLeaveSec,
+            leaveCount: 0,
+            totalLeaveSec: 0,
+            fullscreenExitCount: 0,
+            formUrl: ex.formUrl,
+            examDurationMin: ex.examDurationMin,
+            maxLeaveSec: ex.maxLeaveSec
+          }
+        };
+      }
+      if (action === 'syncExamLog') {
+        const log = db.logs.find(l => l.logId === payload.logId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ' };
+        if (payload.leaveCount !== undefined) log.leaveCount = payload.leaveCount;
+        if (payload.totalLeaveSec !== undefined) log.totalLeaveSec = payload.totalLeaveSec;
+        if (payload.remainingLeaveSec !== undefined) log.remainingLeaveSec = payload.remainingLeaveSec;
+        if (payload.fullscreenExitCount !== undefined) log.fullscreenExitCount = payload.fullscreenExitCount;
+        if (payload.eventType && payload.eventDetail) {
+          log.eventHistory.push({ at: new Date().toISOString(), type: payload.eventType, detail: payload.eventDetail });
+        }
+        saveDemoDb(db);
+        return { ok: true };
+      }
+      if (action === 'lockStudent') {
+        const log = db.logs.find(l => l.logId === payload.logId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ' };
+        log.leaveCount = payload.leaveCount ?? log.leaveCount;
+        log.totalLeaveSec = payload.totalLeaveSec ?? log.totalLeaveSec;
+        log.fullscreenExitCount = payload.fullscreenExitCount ?? log.fullscreenExitCount;
+        log.remainingLeaveSec = 0;
+
+        if (log.unlockCount >= 2) {
+          log.status = 'PERMANENT_LOCK';
+          log.currentUnlockPin = '';
+          log.endTime = new Date().toISOString();
+          log.eventHistory.push({ at: new Date().toISOString(), type: 'PERMANENT_LOCK', detail: 'หมดสิทธิ์สอบถาวร (ใช้สิทธิ์ปลดล็อกครบ 2 ครั้งแล้ว)' });
+          saveDemoDb(db);
+          return { ok: true, status: 'PERMANENT_LOCK', canUnlock: false };
+        }
+
+        const nextStage = log.unlockCount === 0 ? 'LOCKED_1' : 'LOCKED_2';
+        if (log.status !== nextStage || !log.currentUnlockPin) {
+          const pin = demoGenPin(log.usedPins);
+          log.currentUnlockPin = pin;
+          log.usedPins.push(pin);
+          log.eventHistory.push({
+            at: new Date().toISOString(),
+            type: nextStage,
+            detail: 'หมดเวลาออกนอกเว็บ (รอบที่ ' + (log.unlockCount + 1) + ') — ล็อกระบบและสร้างรหัส PIN สุ่ม 6 หลักแล้ว'
+          });
+        }
+        log.status = nextStage;
+        log.pinFailCount = 0;
+        log.pinLockedUntil = 0;
+        saveDemoDb(db);
+        return { ok: true, status: nextStage, canUnlock: true };
+      }
+      if (action === 'verifyUnlockPin') {
+        const log = db.logs.find(l => l.logId === payload.logId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ' };
+        const now = Date.now();
+        if (log.pinLockedUntil > now) {
+          const wait = Math.ceil((log.pinLockedUntil - now) / 1000);
+          return { ok: false, error: 'กรอกรหัสผิดเกินกำหนด กรุณารอ ' + wait + ' วินาที', cooldownSec: wait };
+        }
+        if (String(payload.pin || '').trim() !== log.currentUnlockPin) {
+          log.pinFailCount = (log.pinFailCount || 0) + 1;
+          if (log.pinFailCount >= 3) {
+            log.pinFailCount = 0;
+            log.pinLockedUntil = now + 30000;
+            log.eventHistory.push({ at: new Date().toISOString(), type: 'PIN_COOLDOWN', detail: 'กรอกรหัส PIN ผิดครบ 3 ครั้ง (หน่วงเวลา 30 วินาที)' });
+            saveDemoDb(db);
+            return { ok: false, error: 'กรอกรหัส PIN ผิดครบ 3 ครั้ง กรุณารอ 30 วินาที', cooldownSec: 30 };
+          }
+          saveDemoDb(db);
+          return { ok: false, error: 'รหัส PIN ไม่ถูกต้อง (เหลือโอกาสอีก ' + (3 - log.pinFailCount) + ' ครั้ง)' };
+        }
+        const ex = db.exams.find(e => e.examId === log.examId);
+        const origMax = ex ? ex.maxLeaveSec : 20;
+        log.unlockCount += 1;
+        const firstHalf = Math.max(1, Math.floor(origMax / 2));
+        const granted = log.unlockCount === 1 ? firstHalf : Math.max(1, Math.floor(firstHalf / 2));
+        log.remainingLeaveSec = granted;
+        log.status = 'IN_PROGRESS';
+        log.currentUnlockPin = '';
+        log.pinFailCount = 0;
+        log.pinLockedUntil = 0;
+        log.eventHistory.push({
+          at: new Date().toISOString(),
+          type: 'UNLOCKED_' + log.unlockCount,
+          detail: 'ครูปลดล็อกครั้งที่ ' + log.unlockCount + ' สำเร็จ (ได้รับเวลาออกนอกเว็บ ' + granted + ' วินาที)'
+        });
+        saveDemoDb(db);
+        return { ok: true, status: 'IN_PROGRESS', unlockCount: log.unlockCount, remainingLeaveSec: granted, formUrl: ex ? ex.formUrl : '' };
+      }
+      if (action === 'finishExam') {
+        const log = db.logs.find(l => l.logId === payload.logId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ' };
+        const st = payload.reason === 'TIME_UP' ? 'TIME_UP' : 'COMPLETED';
+        log.status = st;
+        log.endTime = new Date().toISOString();
+        log.leaveCount = payload.leaveCount ?? log.leaveCount;
+        log.totalLeaveSec = payload.totalLeaveSec ?? log.totalLeaveSec;
+        log.remainingLeaveSec = payload.remainingLeaveSec ?? log.remainingLeaveSec;
+        log.fullscreenExitCount = payload.fullscreenExitCount ?? log.fullscreenExitCount;
+        log.currentUnlockPin = '';
+        log.eventHistory.push({
+          at: new Date().toISOString(),
+          type: st,
+          detail: st === 'TIME_UP' ? 'หมดเวลาทำข้อสอบ ระบบปิดห้องสอบอัตโนมัติ' : 'นักเรียนพิมพ์ยืนยัน "ส่งข้อสอบแล้ว" และออกจากห้องสอบเรียบร้อย'
+        });
+        saveDemoDb(db);
+        return { ok: true, status: st };
+      }
+
+      return { ok: false, error: 'ไม่รู้จักคำสั่ง' };
+    }
+
+    async function api(action, data = {}) {
+      const token = storage.get('eg_token') || '';
+      const payload = { action, token, ...data };
+      if (isDemoMode()) {
+        return demoApiCall(payload);
+      }
+      try {
+        const res = await fetch(getActiveApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch (err) {
+        return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้: ' + err.message };
+      }
+    }
+
+    /* -------------------- UI Utilities -------------------- */
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-lg border transition-all ' + (colors[type] || colors.info);
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '-';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      } catch (e) { return iso; }
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('คัดลอกเรียบร้อยแล้ว', 'success')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('คัดลอกเรียบร้อยแล้ว', 'success');
+      } catch (e) {
+        showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกด้วยตนเอง', 'error');
+      }
+      ta.remove();
+    }
+
+    function normalizeGoogleFormUrl(url) {
+      const clean = String(url || '').trim();
+      if (clean === 'DEMO_FORM') return 'DEMO_FORM';
+      if (clean.includes('docs.google.com/forms')) {
+        if (clean.includes('embedded=true')) return clean;
+        return clean.includes('?') ? clean + '&embedded=true' : clean + '?embedded=true';
+      }
+      return clean;
+    }
+
+    function getExamShareUrl(examId) {
+      const base = window.location.href.split('?')[0].split('#')[0];
+      return base + '?exam=' + encodeURIComponent(examId);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onYes) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onYes;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function showView(viewId) {
+      ['view-login', 'view-admin', 'view-teacher', 'view-student'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    /* -------------------- App State -------------------- */
+    const state = {
+      user: null,
+      adminUsers: [],
+      teacherExams: [],
+      currentLogExamId: '',
+      currentLogs: [],
+      autoRefreshTimer: null,
+      // Student Exam State
+      studentExam: null,
+      studentSession: null,
+      examTimerInterval: null,
+      leaveCountdownInterval: null,
+      isLeaving: false,
+      isSimulatingLeave: false,
+      examEndAt: 0,
+      isExitingIntentionally: false
+    };
+
+    /* -------------------- Admin Logic -------------------- */
+    async function loadAdminDashboard() {
+      showView('view-admin');
+      document.getElementById('admin-user-label').textContent = state.user.displayName + ' (@' + state.user.username + ')';
+      const res = await api('adminListUsers');
+      if (!res.ok) { showToast(res.error, 'error'); return; }
+      state.adminUsers = res.users || [];
+      document.getElementById('admin-stat-teachers').textContent = res.stats.totalTeachers;
+      document.getElementById('admin-stat-exams').textContent = res.stats.totalExams;
+      document.getElementById('admin-stat-sessions').textContent = res.stats.totalSessions;
+      renderAdminUsers();
+    }
+
+    function renderAdminUsers() {
+      const tbody = document.getElementById('admin-users-tbody');
+      if (!state.adminUsers.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">ยังไม่มีบัญชีผู้ใช้</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.adminUsers.map(u => {
+        const isSelf = state.user && u.userId === state.user.userId;
+        const roleBadge = u.role === 'admin'
+          ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-900 text-white">Admin</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">คุณครู</span>';
+        const statusBadge = u.status === 'active'
+          ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">ใช้งานปกติ</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">ระงับการใช้งาน</span>';
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-4 py-3 font-medium text-slate-900">${escapeHtml(u.displayName)}</td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(u.username)}</td>
+            <td class="px-4 py-3">${roleBadge}</td>
+            <td class="px-4 py-3">${statusBadge}</td>
+            <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+              <button data-act="edit-user" data-id="${escapeHtml(u.userId)}" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer">แก้ไข/รีเซ็ตรหัส</button>
+              ${!isSelf ? `<button data-act="toggle-user" data-id="${escapeHtml(u.userId)}" data-status="${u.status}" type="button" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-medium text-amber-800 cursor-pointer">${u.status === 'active' ? 'ระงับ' : 'เปิดใช้'}</button>` : ''}
+              ${!isSelf ? `<button data-act="del-user" data-id="${escapeHtml(u.userId)}" type="button" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 cursor-pointer">ลบ</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* -------------------- Teacher Logic -------------------- */
+    async function loadTeacherDashboard() {
+      showView('view-teacher');
+      document.getElementById('teacher-user-label').textContent = state.user.displayName + ' (@' + state.user.username + ')';
+      await refreshTeacherExams();
+    }
+
+    async function refreshTeacherExams() {
+      const res = await api('listMyExams');
+      if (!res.ok) { showToast(res.error, 'error'); return; }
+      state.teacherExams = res.exams || [];
+      renderTeacherExams();
+      populateLogExamSelect();
+    }
+
+    function renderTeacherExams() {
+      const grid = document.getElementById('teacher-exams-grid');
+      if (!state.teacherExams.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+            <p class="text-slate-600 font-medium">คุณยังไม่ได้สร้างห้องสอบ</p>
+            <p class="text-xs text-slate-400 mt-1">กดปุ่ม "สร้างห้องสอบใหม่" ด้านบนเพื่อใส่ลิงก์ Google Form และเริ่มใช้งาน</p>
+          </div>`;
+        return;
+      }
+      grid.innerHTML = state.teacherExams.map(ex => {
+        const badge = ex.isActive
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">เปิดรับการสอบ</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">ปิดรับการสอบ</span>';
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">${escapeHtml(ex.examId)}</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1.5">${escapeHtml(ex.subjectName)}</h3>
+                </div>
+                ${badge}
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+                <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+                  <span class="text-slate-500">เวลาทำข้อสอบ:</span>
+                  <strong class="text-slate-900 ml-1">${ex.examDurationMin} นาที</strong>
+                </div>
+                <div class="bg-amber-50/70 rounded-lg p-2.5 border border-amber-100">
+                  <span class="text-amber-800">ออกนอกเว็บได้:</span>
+                  <strong class="text-amber-700 ml-1">${ex.maxLeaveSec} วินาที</strong>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
+              <button data-act="open-logs" data-id="${escapeHtml(ex.examId)}" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">ดู Log & PIN</button>
+              <button data-act="copy-link" data-id="${escapeHtml(ex.examId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer">คัดลอกลิงก์</button>
+              <button data-act="show-qr" data-id="${escapeHtml(ex.examId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer">QR Code</button>
+              <button data-act="test-exam" data-id="${escapeHtml(ex.examId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium cursor-pointer">ทดสอบสอบ</button>
+              <button data-act="edit-exam" data-id="${escapeHtml(ex.examId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium cursor-pointer">แก้ไข</button>
+              <button data-act="del-exam" data-id="${escapeHtml(ex.examId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium cursor-pointer">ลบ</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function populateLogExamSelect() {
+      const sel = document.getElementById('select-log-exam');
+      if (!state.teacherExams.length) {
+        sel.innerHTML = '<option value="">-- ยังไม่มีชุดข้อสอบ --</option>';
+        state.currentLogExamId = '';
+        return;
+      }
+      if (!state.currentLogExamId || !state.teacherExams.some(e => e.examId === state.currentLogExamId)) {
+        state.currentLogExamId = state.teacherExams[0].examId;
+      }
+      sel.innerHTML = state.teacherExams.map(ex =>
+        `<option value="${escapeHtml(ex.examId)}" ${ex.examId === state.currentLogExamId ? 'selected' : ''}>${escapeHtml(ex.examId)} — ${escapeHtml(ex.subjectName)}</option>`
+      ).join('');
+    }
+
+    function switchTeacherTab(tab) {
+      const isExams = tab === 'exams';
+      document.getElementById('teacher-panel-exams').classList.toggle('hidden', !isExams);
+      document.getElementById('teacher-panel-logs').classList.toggle('hidden', isExams);
+      document.getElementById('tab-teacher-exams').className = isExams
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer';
+      document.getElementById('tab-teacher-logs').className = !isExams
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer';
+      if (!isExams && state.currentLogExamId) {
+        loadExamLogs(state.currentLogExamId);
+      }
+    }
+
+    async function loadExamLogs(examId) {
+      if (!examId) return;
+      state.currentLogExamId = examId;
+      const res = await api('getExamLogs', { examId });
+      if (!res.ok) { showToast(res.error, 'error'); return; }
+      state.currentLogs = res.logs || [];
+      renderExamLogs();
+    }
+
+    function getStatusBadge(status) {
+      const map = {
+        IN_PROGRESS: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">กำลังสอบ</span>',
+        COMPLETED: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">ส่งข้อสอบแล้ว</span>',
+        TIME_UP: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">หมดเวลาสอบ</span>',
+        LOCKED_1: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">รอปลดล็อก (ครั้งที่ 1)</span>',
+        LOCKED_2: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">รอปลดล็อก (ครั้งที่ 2)</span>',
+        PERMANENT_LOCK: '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">หมดสิทธิ์สอบถาวร</span>'
+      };
+      return map[status] || escapeHtml(status);
+    }
+
+    function renderExamLogs() {
+      const q = (document.getElementById('filter-log-search').value || '').trim().toLowerCase();
+      const filtered = state.currentLogs.filter(l =>
+        !q ||
+        l.studentName.toLowerCase().includes(q) ||
+        l.studentClass.toLowerCase().includes(q) ||
+        l.studentNo.toLowerCase().includes(q)
+      );
+
+      document.getElementById('log-kpi-progress').textContent = state.currentLogs.filter(l => l.status === 'IN_PROGRESS').length;
+      document.getElementById('log-kpi-done').textContent = state.currentLogs.filter(l => l.status === 'COMPLETED' || l.status === 'TIME_UP').length;
+      document.getElementById('log-kpi-locked').textContent = state.currentLogs.filter(l => l.status === 'LOCKED_1' || l.status === 'LOCKED_2').length;
+      document.getElementById('log-kpi-perm').textContent = state.currentLogs.filter(l => l.status === 'PERMANENT_LOCK').length;
+
+      const tbody = document.getElementById('teacher-logs-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการเข้าสอบในวิชานี้</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => {
+        const pinHtml = (l.status === 'LOCKED_1' || l.status === 'LOCKED_2') && l.currentUnlockPin
+          ? `<button data-act="copy-pin" data-pin="${escapeHtml(l.currentUnlockPin)}" type="button" class="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 hover:bg-amber-200 transition cursor-pointer" title="คลิกเพื่อคัดลอก PIN">${escapeHtml(l.currentUnlockPin)}</button>`
+          : '<span class="text-slate-300 text-xs">-</span>';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900">${escapeHtml(l.studentName)}</div>
+              <div class="text-[11px] text-slate-400">เริ่ม: ${formatDateTime(l.startTime)}</div>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-700">${escapeHtml(l.studentClass)} / เลขที่ ${escapeHtml(l.studentNo)}</td>
+            <td class="px-4 py-3 text-xs">
+              <span class="font-semibold text-slate-800">${l.leaveCount} ครั้ง</span>
+              <span class="text-slate-500">(${l.totalLeaveSec} วิ)</span>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-700">${l.fullscreenExitCount} ครั้ง</td>
+            <td class="px-4 py-3 text-xs text-slate-700">${l.unlockCount} / 2</td>
+            <td class="px-4 py-3">${getStatusBadge(l.status)}</td>
+            <td class="px-4 py-3">${pinHtml}</td>
+            <td class="px-4 py-3 text-right">
+              <button data-act="view-timeline" data-id="${escapeHtml(l.logId)}" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer">ดู Log</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportLogsToCsv() {
+      if (!state.currentLogs.length) {
+        showToast('ยังไม่มีข้อมูล Log สำหรับบันทึก', 'warn');
+        return;
+      }
+      const exam = state.teacherExams.find(e => e.examId === state.currentLogExamId);
+      const subject = exam ? exam.subjectName : state.currentLogExamId;
+      const statusThai = {
+        IN_PROGRESS: 'กำลังสอบ',
+        COMPLETED: 'ส่งข้อสอบแล้ว',
+        TIME_UP: 'หมดเวลาสอบ',
+        LOCKED_1: 'รอปลดล็อกครั้งที่ 1',
+        LOCKED_2: 'รอปลดล็อกครั้งที่ 2',
+        PERMANENT_LOCK: 'หมดสิทธิ์สอบถาวร'
+      };
+      const headers = ['รหัสLog', 'รหัสวิชา', 'ชื่อวิชา', 'ชื่อ-สกุล', 'ห้อง', 'เลขที่', 'เวลาเริ่มสอบ', 'เวลาจบสอบ', 'ออกนอกเว็บ(ครั้ง)', 'ออกนอกเว็บสะสม(วินาที)', 'เวลาคงเหลือ(วินาที)', 'หลุดเต็มจอ(ครั้ง)', 'จำนวนปลดล็อก', 'สถานะ', 'รายละเอียดเหตุการณ์'];
+      const rows = state.currentLogs.map(l => {
+        const hist = (l.eventHistory || []).map(ev => '[' + formatDateTime(ev.at) + '] ' + ev.detail).join(' | ');
+        return [
+          l.logId, l.examId, subject, l.studentName, l.studentClass, l.studentNo,
+          formatDateTime(l.startTime), formatDateTime(l.endTime),
+          l.leaveCount, l.totalLeaveSec, l.remainingLeaveSec,
+          l.fullscreenExitCount, l.unlockCount, statusThai[l.status] || l.status, hist
+        ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',');
+      });
+      const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.download = 'ExamLog_' + state.currentLogExamId + '_' + dateTag + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('บันทึกไฟล์ Log (CSV) เรียบร้อยแล้ว', 'success');
+    }
+
+    /* -------------------- Student Exam Room Logic -------------------- */
+    function getStudentSessionKey(examId) {
+      return 'eg_active_session_' + examId;
+    }
+
+    async function openStudentExamRoom(examId) {
+      clearExamIntervals();
+      showView('view-student');
+      document.getElementById('student-pre-exam').classList.remove('hidden');
+      document.getElementById('student-active-exam').classList.add('hidden');
+      document.getElementById('student-finished').classList.add('hidden');
+      document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-locked').classList.add('hidden');
+      document.getElementById('overlay-demo-leave').classList.add('hidden');
+      document.getElementById('student-start-error').classList.add('hidden');
+
+      const res = await api('getPublicExam', { examId });
+      if (!res.ok) {
+        document.getElementById('pre-exam-subject').textContent = 'ไม่สามารถเข้าห้องสอบได้';
+        document.getElementById('pre-exam-teacher').textContent = res.error;
+        document.getElementById('form-student-start').classList.add('hidden');
+        showToast(res.error, 'error');
+        return;
+      }
+
+      document.getElementById('form-student-start').classList.remove('hidden');
+      state.studentExam = res.exam;
+      document.getElementById('pre-exam-subject').textContent = res.exam.subjectName;
+      document.getElementById('pre-exam-teacher').textContent = 'ผู้สอน: ' + res.exam.teacherName + ' • รหัสห้องสอบ: ' + res.exam.examId;
+      document.getElementById('pre-exam-duration').textContent = res.exam.examDurationMin + ' นาที';
+      document.getElementById('pre-exam-leave').textContent = res.exam.maxLeaveSec + ' วินาที';
+
+      // ตรวจสอบว่าเคยถูกล็อกค้างไว้ในเครื่องนี้หรือไม่ (ป้องกันกด F5 รีเฟรช)
+      let saved = null;
+      try { saved = JSON.parse(storage.get(getStudentSessionKey(res.exam.examId)) || 'null'); } catch (e) { saved = null; }
+      if (saved && saved.logId && (saved.status === 'LOCKED_1' || saved.status === 'LOCKED_2' || saved.status === 'PERMANENT_LOCK')) {
+        state.studentSession = saved;
+        document.getElementById('student-pre-exam').classList.add('hidden');
+        document.getElementById('student-active-exam').classList.remove('hidden');
+        updateStudentTopBar();
+        showLockOverlay(saved.status);
+      }
+    }
+
+    function persistStudentSession() {
+      if (state.studentExam && state.studentSession) {
+        storage.set(getStudentSessionKey(state.studentExam.examId), JSON.stringify(state.studentSession));
+      }
+    }
+
+    function clearStudentSessionStorage() {
+      if (state.studentExam) {
+        storage.remove(getStudentSessionKey(state.studentExam.examId));
+      }
+    }
+
+    function loadExamIframe(formUrl) {
+      const iframe = document.getElementById('exam-form-iframe');
+      const normalized = normalizeGoogleFormUrl(formUrl);
+      if (normalized === 'DEMO_FORM') {
+        iframe.removeAttribute('src');
+        iframe.srcdoc = `
+          <!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><style>
+            body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;padding:24px;color:#0f172a}
+            .card{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;padding:24px;border-top:8px solid #4f46e5;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+            .q{margin-top:20px;padding:16px;border:1px solid #e2e8f0;border-radius:10px}
+            label{display:block;margin:8px 0;cursor:pointer;font-size:14px}
+            button{margin-top:20px;background:#4f46e5;color:#fff;border:0;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer}
+          </style></head><body>
+          <div class="card">
+            <h2 style="margin:0 0 6px">แบบทดสอบตัวอย่าง (Demo Google Form)</h2>
+            <p style="margin:0;color:#64748b;font-size:13px">คุณสามารถคลิกเลือกคำตอบในกรอบนี้ได้โดยไม่ถือว่าออกนอกหน้าเว็บ และลองกดปุ่ม "จำลองออกนอกเว็บ" ด้านบนเพื่อทดสอบการนับถอยหลังและรหัส PIN 6 หลัก</p>
+            <div class="q"><strong>ข้อ 1. เมื่อกดออกจากโหมดเต็มหน้าจอ (Esc) ระบบจะทำอย่างไร?</strong>
+              <label><input type="radio" name="q1"> ขึ้นหน้าจอแจ้งเตือนให้เปิดเต็มจออีกครั้ง (ยังไม่หักเวลาออกนอกเว็บ)</label>
+              <label><input type="radio" name="q1"> ปิดเบราว์เซอร์ทันที</label>
+            </div>
+            <div class="q"><strong>ข้อ 2. หากครูปลดล็อกสิทธิ์สอบครั้งที่ 1 เวลาออกนอกเว็บจะเหลือเท่าใด?</strong>
+              <label><input type="radio" name="q2"> เหลือครึ่งหนึ่งของเวลาตั้งต้น</label>
+              <label><input type="radio" name="q2"> เหลือเท่าเดิมเต็มจำนวน</label>
+            </div>
+            <button type="button" onclick="this.textContent='ส่งคำตอบในฟอร์มตัวอย่างแล้ว! (กดปุ่ม ออกจากห้องสอบ ด้านบนได้เลย)';this.style.background='#059669'">ส่งคำตอบ (Submit)</button>
+          </div></body></html>`;
+      } else {
+        iframe.removeAttribute('srcdoc');
+        iframe.src = normalized;
+      }
+    }
+
+    function clearExamIframe() {
+      const iframe = document.getElementById('exam-form-iframe');
+      iframe.removeAttribute('srcdoc');
+      iframe.src = 'about:blank';
+    }
+
+    function requestSafeFullscreen() {
+      const el = document.documentElement;
+      try {
+        if (el.requestFullscreen) {
+          const p = el.requestFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      } catch (e) {}
+    }
+
+    function exitSafeFullscreen() {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function updateStudentTopBar() {
+      if (!state.studentExam || !state.studentSession) return;
+      document.getElementById('bar-subject').textContent = state.studentExam.subjectName;
+      const unlockTag = state.studentSession.unlockCount > 0 ? ' • ปลดล็อกแล้ว ' + state.studentSession.unlockCount + '/2' : '';
+      document.getElementById('bar-student').textContent =
+        state.studentSession.studentName + ' (' + state.studentSession.studentClass + ' เลขที่ ' + state.studentSession.studentNo + ')' + unlockTag;
+
+      const rem = Math.max(0, state.studentSession.remainingLeaveSec);
+      document.getElementById('bar-leave-timer').textContent = rem + ' วิ';
+      const box = document.getElementById('bar-leave-box');
+      if (rem <= 5) {
+        box.className = 'bg-rose-500/25 border border-rose-400 rounded-lg px-2.5 py-1 text-center';
+        document.getElementById('bar-leave-timer').className = 'font-mono font-bold text-xs sm:text-sm text-rose-200 mt-0.5';
+      } else {
+        box.className = 'bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1 text-center';
+        document.getElementById('bar-leave-timer').className = 'font-mono font-bold text-xs sm:text-sm text-amber-300 mt-0.5';
+      }
+      document.getElementById('btn-demo-sim-leave').classList.toggle('hidden', !isDemoMode());
+    }
+
+    function startExamTimers() {
+      clearExamIntervals();
+      if (!state.examEndAt) {
+        state.examEndAt = Date.now() + (state.studentExam.examDurationMin * 60 * 1000);
+      }
+      const updateClock = () => {
+        const diffSec = Math.max(0, Math.floor((state.examEndAt - Date.now()) / 1000));
+        const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
+        const ss = String(diffSec % 60).padStart(2, '0');
+        document.getElementById('bar-exam-timer').textContent = mm + ':' + ss;
+        if (diffSec <= 0 && state.studentSession && state.studentSession.status === 'IN_PROGRESS') {
+          completeExamFlow('TIME_UP');
+        }
+      };
+      updateClock();
+      state.examTimerInterval = setInterval(updateClock, 1000);
+    }
+
+    function clearExamIntervals() {
+      if (state.examTimerInterval) { clearInterval(state.examTimerInterval); state.examTimerInterval = null; }
+      if (state.leaveCountdownInterval) { clearInterval(state.leaveCountdownInterval); state.leaveCountdownInterval = null; }
+    }
+
+    function startLeaveCountdown(sourceReason) {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      if (state.isLeaving) return;
+      state.isLeaving = true;
+      state.studentSession.leaveCount += 1;
+      let episodeSec = 0;
+
+      if (state.leaveCountdownInterval) clearInterval(state.leaveCountdownInterval);
+      state.leaveCountdownInterval = setInterval(() => {
+        if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS') {
+          stopLeaveCountdown(false);
+          return;
+        }
+        episodeSec += 1;
+        state.studentSession.totalLeaveSec += 1;
+        state.studentSession.remainingLeaveSec = Math.max(0, state.studentSession.remainingLeaveSec - 1);
+        updateStudentTopBar();
+        persistStudentSession();
+        if (state.isSimulatingLeave) {
+          document.getElementById('demo-leave-countdown').textContent = state.studentSession.remainingLeaveSec;
+        }
+        if (state.studentSession.remainingLeaveSec <= 0) {
+          stopLeaveCountdown(false);
+          triggerStudentLock();
+        }
+      }, 1000);
+
+      state.studentSession._currentEpisodeReason = sourceReason;
+      state.studentSession._episodeStart = Date.now();
+    }
+
+    function stopLeaveCountdown(syncNow = true) {
+      if (!state.isLeaving) return;
+      state.isLeaving = false;
+      if (state.leaveCountdownInterval) {
+        clearInterval(state.leaveCountdownInterval);
+        state.leaveCountdownInterval = null;
+      }
+      if (syncNow && state.studentSession && state.studentSession.status === 'IN_PROGRESS') {
+        const secUsed = Math.max(1, Math.round((Date.now() - (state.studentSession._episodeStart || Date.now())) / 1000));
+        showToast('ตรวจพบการออกนอกหน้าเว็บ (' + secUsed + ' วิ) — เหลือเวลาสะสม ' + state.studentSession.remainingLeaveSec + ' วินาที', 'warn');
+        api('syncExamLog', {
+          logId: state.studentSession.logId,
+          leaveCount: state.studentSession.leaveCount,
+          totalLeaveSec: state.studentSession.totalLeaveSec,
+          remainingLeaveSec: state.studentSession.remainingLeaveSec,
+          fullscreenExitCount: state.studentSession.fullscreenExitCount,
+          eventType: 'LEAVE_PAGE',
+          eventDetail: 'ออกนอกหน้าเว็บ (' + (state.studentSession._currentEpisodeReason || 'สลับแท็บ/ย่อหน้าต่าง') + ') เหลือเวลาสะสม ' + state.studentSession.remainingLeaveSec + ' วินาที'
+        });
+      }
+    }
+
+    async function triggerStudentLock() {
+      if (!state.studentSession) return;
+      state.isSimulatingLeave = false;
+      document.getElementById('overlay-demo-leave').classList.add('hidden');
+      document.getElementById('overlay-fullscreen').classList.add('hidden');
+      clearExamIframe();
+
+      const res = await api('lockStudent', {
+        logId: state.studentSession.logId,
+        leaveCount: state.studentSession.leaveCount,
+        totalLeaveSec: state.studentSession.totalLeaveSec,
+        fullscreenExitCount: state.studentSession.fullscreenExitCount
+      });
+
+      const lockStatus = (res && res.ok) ? res.status : (state.studentSession.unlockCount >= 2 ? 'PERMANENT_LOCK' : (state.studentSession.unlockCount === 0 ? 'LOCKED_1' : 'LOCKED_2'));
+      state.studentSession.status = lockStatus;
+      state.studentSession.remainingLeaveSec = 0;
+      persistStudentSession();
+      showLockOverlay(lockStatus);
+    }
+
+    function showLockOverlay(status) {
+      clearExamIframe();
+      document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-locked').classList.remove('hidden');
+      document.getElementById('unlock-pin-error').classList.add('hidden');
+      document.getElementById('input-unlock-pin').value = '';
+
+      const s = state.studentSession;
+      const origMax = state.studentExam ? state.studentExam.maxLeaveSec : 20;
+      const firstHalf = Math.max(1, Math.floor(origMax / 2));
+      const secondHalf = Math.max(1, Math.floor(firstHalf / 2));
+
+      document.getElementById('lock-student-meta').innerHTML = `
+        <div><strong>ผู้สอบ:</strong> ${escapeHtml(s.studentName)} (${escapeHtml(s.studentClass)} เลขที่ ${escapeHtml(s.studentNo)})</div>
+        <div><strong>ประวัติ:</strong> ออกนอกเว็บ ${s.leaveCount} ครั้ง (รวม ${s.totalLeaveSec} วิ) • ปลดล็อกไปแล้ว ${s.unlockCount}/2 ครั้ง</div>
+      `;
+
+      const isPerm = status === 'PERMANENT_LOCK';
+      document.getElementById('form-unlock-pin').classList.toggle('hidden', isPerm);
+      document.getElementById('permanent-lock-notice').classList.toggle('hidden', !isPerm);
+      document.getElementById('btn-lock-back-demo').classList.toggle('hidden', !isDemoMode());
+
+      if (isPerm) {
+        document.getElementById('lock-title').textContent = 'หมดสิทธิ์สอบถาวร';
+        document.getElementById('lock-desc').textContent = 'เวลาออกนอกหน้าเว็บหมดลงหลังจากใช้สิทธิ์ปลดล็อกครบ 2 ครั้งแล้ว';
+      } else {
+        const round = status === 'LOCKED_1' ? 1 : 2;
+        const nextSec = round === 1 ? firstHalf : secondHalf;
+        document.getElementById('lock-title').textContent = 'หมดสิทธิ์สอบชั่วคราว (ล็อกครั้งที่ ' + round + ')';
+        document.getElementById('lock-desc').textContent = 'ระบบได้ล็อกหน้าจอข้อสอบและสร้างรหัส PIN สุ่ม 6 หลักส่งไปที่หน้าหลังบ้านของคุณครูแล้ว';
+        document.getElementById('lock-next-quota-note').textContent =
+          'หากครูปลดล็อกครั้งที่ ' + round + ' จะได้รับเวลาออกนอกเว็บเหลือ ' + nextSec + ' วินาที';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function completeExamFlow(reason) {
+      state.isExitingIntentionally = true;
+      stopLeaveCountdown(false);
+      clearExamIntervals();
+      clearExamIframe();
+      exitSafeFullscreen();
+
+      document.getElementById('modal-exit-exam').classList.add('hidden');
+      document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-locked').classList.add('hidden');
+
+      if (state.studentSession) {
+        await api('finishExam', {
+          logId: state.studentSession.logId,
+          reason,
+          leaveCount: state.studentSession.leaveCount,
+          totalLeaveSec: state.studentSession.totalLeaveSec,
+          remainingLeaveSec: state.studentSession.remainingLeaveSec,
+          fullscreenExitCount: state.studentSession.fullscreenExitCount
+        });
+      }
+
+      clearStudentSessionStorage();
+      document.getElementById('student-active-exam').classList.add('hidden');
+      document.getElementById('student-finished').classList.remove('hidden');
+
+      const isTimeUp = reason === 'TIME_UP';
+      document.getElementById('finished-title').textContent = isTimeUp ? 'หมดเวลาทำข้อสอบ' : 'ออกจากห้องสอบเรียบร้อยแล้ว';
+      document.getElementById('finished-desc').textContent = isTimeUp
+        ? 'ครบกำหนดเวลาทำข้อสอบ ระบบได้บันทึกข้อมูลและปิดห้องสอบอัตโนมัติ'
+        : 'ระบบได้บันทึกสถานะ "ส่งข้อสอบแล้ว" ลงใน Log ของคุณครูเรียบร้อย';
+
+      const s = state.studentSession || {};
+      document.getElementById('finished-summary').innerHTML = `
+        <div><strong>วิชา:</strong> ${escapeHtml(state.studentExam ? state.studentExam.subjectName : '')}</div>
+        <div><strong>ผู้สอบ:</strong> ${escapeHtml(s.studentName)} (${escapeHtml(s.studentClass)} เลขที่ ${escapeHtml(s.studentNo)})</div>
+        <div><strong>ออกนอกหน้าเว็บ:</strong> ${s.leaveCount || 0} ครั้ง (สะสม ${s.totalLeaveSec || 0} วินาที)</div>
+        <div><strong>ออกจากเต็มหน้าจอ:</strong> ${s.fullscreenExitCount || 0} ครั้ง • ปลดล็อก ${s.unlockCount || 0} ครั้ง</div>
+      `;
+      state.studentSession = null;
+      state.isExitingIntentionally = false;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    /* -------------------- Proctoring Browser Listeners -------------------- */
+    document.addEventListener('fullscreenchange', () => {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      if (!document.fullscreenElement) {
+        // กดออกจาก Full Screen -> แสดงคำเตือนบังข้อสอบ (ยังไม่หักเวลาออกนอกเว็บ)
+        state.studentSession.fullscreenExitCount += 1;
+        persistStudentSession();
+        document.getElementById('overlay-fullscreen').classList.remove('hidden');
+        api('syncExamLog', {
+          logId: state.studentSession.logId,
+          fullscreenExitCount: state.studentSession.fullscreenExitCount,
+          eventType: 'EXIT_FULLSCREEN',
+          eventDetail: 'ออกจากโหมดเต็มหน้าจอ (ครั้งที่ ' + state.studentSession.fullscreenExitCount + ')'
+        });
+      } else {
+        document.getElementById('overlay-fullscreen').classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      if (document.hidden) {
+        startLeaveCountdown('สลับแท็บหรือย่อหน้าต่าง');
+      } else {
+        stopLeaveCountdown(true);
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      // ป้องกันการจับผิดพลาดเมื่อนักเรียนคลิกพิมพ์ใน iframe ของ Google Form
+      setTimeout(() => {
+        if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+        if (!document.hasFocus()) {
+          startLeaveCountdown('สลับไปโปรแกรมอื่น');
+        }
+      }, 80);
+    });
+
+    window.addEventListener('focus', () => {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS') return;
+      if (!state.isSimulatingLeave) {
+        stopLeaveCountdown(true);
+      }
+    });
+
+    /* -------------------- Event Bindings -------------------- */
+    function bindEvents() {
+      // Login Form
+      document.getElementById('form-login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('login-error');
+        errBox.classList.add('hidden');
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const res = await api('login', { username, password });
+        if (!res.ok) {
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        storage.set('eg_token', res.token);
+        state.user = res.user;
+        showToast('เข้าสู่ระบบสำเร็จ', 'success');
+        if (res.user.role === 'admin') loadAdminDashboard();
+        else loadTeacherDashboard();
+      });
+
+      // Demo quick logins
+      document.getElementById('btn-quick-teacher').addEventListener('click', () => {
+        document.getElementById('login-username').value = 'teacher1';
+        document.getElementById('login-password').value = '123456';
+        document.getElementById('form-login').requestSubmit();
+      });
+      document.getElementById('btn-quick-admin').addEventListener('click', () => {
+        document.getElementById('login-username').value = 'admin';
+        document.getElementById('login-password').value = 'admin1234';
+        document.getElementById('form-login').requestSubmit();
+      });
+
+      // Quick Student Exam Join
+      document.getElementById('btn-join-exam-code').addEventListener('click', () => {
+        const code = document.getElementById('quick-exam-code').value.trim();
+        if (!code) { showToast('กรุณากรอกรหัสห้องสอบ', 'warn'); return; }
+        openStudentExamRoom(code);
+      });
+      document.getElementById('btn-demo-student-quick').addEventListener('click', () => {
+        openStudentExamRoom('EX1001');
+      });
+
+      // Logout buttons
+      const doLogout = async () => {
+        await api('logout');
+        storage.remove('eg_token');
+        state.user = null;
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        showView('view-login');
+        showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+      };
+      document.getElementById('btn-admin-logout').addEventListener('click', doLogout);
+      document.getElementById('btn-teacher-logout').addEventListener('click', doLogout);
+
+      // Change Password modal
+      const openChpass = () => {
+        document.getElementById('form-chpass').reset();
+        document.getElementById('modal-chpass').classList.remove('hidden');
+      };
+      document.getElementById('btn-admin-chpass').addEventListener('click', openChpass);
+      document.getElementById('btn-teacher-chpass').addEventListener('click', openChpass);
+      document.getElementById('btn-cancel-chpass').addEventListener('click', () => {
+        document.getElementById('modal-chpass').classList.add('hidden');
+      });
+      document.getElementById('form-chpass').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await api('changePassword', {
+          oldPassword: document.getElementById('chpass-old').value,
+          newPassword: document.getElementById('chpass-new').value
+        });
+        if (!res.ok) { showToast(res.error, 'error'); return; }
+        document.getElementById('modal-chpass').classList.add('hidden');
+        showToast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว', 'success');
+      });
+
+      // Admin User CRUD
+      document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminDashboard);
+      document.getElementById('btn-open-create-user').addEventListener('click', () => {
+        document.getElementById('form-user').reset();
+        document.getElementById('user-edit-id').value = '';
+        document.getElementById('modal-user-title').textContent = 'สร้างบัญชีครูใหม่';
+        document.getElementById('user-username-wrap').classList.remove('hidden');
+        document.getElementById('user-role-wrap').classList.remove('hidden');
+        document.getElementById('user-username').required = true;
+        document.getElementById('user-password').required = true;
+        document.getElementById('user-password-label').textContent = 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)';
+        document.getElementById('modal-user-form').classList.remove('hidden');
+      });
+      const closeUserModal = () => document.getElementById('modal-user-form').classList.add('hidden');
+      document.getElementById('btn-close-user-modal').addEventListener('click', closeUserModal);
+      document.getElementById('btn-cancel-user-modal').addEventListener('click', closeUserModal);
+
+      document.getElementById('form-user').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('user-edit-id').value;
+        let res;
+        if (editId) {
+          res = await api('adminUpdateUser', {
+            userId: editId,
+            displayName: document.getElementById('user-displayname').value.trim(),
+            newPassword: document.getElementById('user-password').value
+          });
+        } else {
+          res = await api('adminCreateUser', {
+            displayName: document.getElementById('user-displayname').value.trim(),
+            username: document.getElementById('user-username').value.trim(),
+            password: document.getElementById('user-password').value,
+            role: document.getElementById('user-role').value
+          });
+        }
+        if (!res.ok) { showToast(res.error, 'error'); return; }
+        closeUserModal();
+        showToast(editId ? 'อัปเดตบัญชีเรียบร้อย' : 'สร้างบัญชีผู้ใช้ใหม่เรียบร้อย', 'success');
+        loadAdminDashboard();
+      });
+
+      document.getElementById('admin-users-tbody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const id = btn.dataset.id;
+        const u = state.adminUsers.find(x => x.userId === id);
+        if (!u) return;
+
+        if (act === 'edit-user') {
+          document.getElementById('user-edit-id').value = u.userId;
+          document.getElementById('user-displayname').value = u.displayName;
+          document.getElementById('user-password').value = '';
+          document.getElementById('user-username-wrap').classList.add('hidden');
+          document.getElementById('user-role-wrap').classList.add('hidden');
+          document.getElementById('user-username').required = false;
+          document.getElementById('user-password').required = false;
+          document.getElementById('modal-user-title').textContent = 'แก้ไขบัญชี: ' + u.username;
+          document.getElementById('user-password-label').textContent = 'ตั้งรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)';
+          document.getElementById('modal-user-form').classList.remove('hidden');
+        } else if (act === 'toggle-user') {
+          const next = u.status === 'active' ? 'suspended' : 'active';
+          const res = await api('adminUpdateUser', { userId: id, status: next });
+          if (!res.ok) { showToast(res.error, 'error'); return; }
+          showToast(next === 'active' ? 'เปิดใช้งานบัญชีแล้ว' : 'ระงับบัญชีแล้ว', 'info');
+          loadAdminDashboard();
+        } else if (act === 'del-user') {
+          openConfirmModal('ยืนยันลบบัญชี', 'ต้องการลบบัญชี "' + u.displayName + '" ออกจากระบบหรือไม่?', async () => {
+            const res = await api('adminDeleteUser', { userId: id });
+            if (!res.ok) { showToast(res.error, 'error'); return; }
+            showToast('ลบบัญชีเรียบร้อยแล้ว', 'success');
+            loadAdminDashboard();
+          });
+        }
+      });
+
+      // Teacher Tabs & Exam CRUD
+      document.getElementById('tab-teacher-exams').addEventListener('click', () => switchTeacherTab('exams'));
+      document.getElementById('tab-teacher-logs').addEventListener('click', () => switchTeacherTab('logs'));
+
+      document.getElementById('btn-open-create-exam').addEventListener('click', () => {
+        document.getElementById('form-exam').reset();
+        document.getElementById('exam-edit-id').value = '';
+        document.getElementById('exam-duration').value = 45;
+        document.getElementById('exam-max-leave').value = 20;
+        document.getElementById('exam-active').checked = true;
+        document.getElementById('modal-exam-title').textContent = 'สร้างห้องสอบใหม่';
+        document.getElementById('modal-exam-form').classList.remove('hidden');
+      });
+      const closeExamModal = () => document.getElementById('modal-exam-form').classList.add('hidden');
+      document.getElementById('btn-close-exam-modal').addEventListener('click', closeExamModal);
+      document.getElementById('btn-cancel-exam-modal').addEventListener('click', closeExamModal);
+
+      document.getElementById('form-exam').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('exam-edit-id').value;
+        const payload = {
+          subjectName: document.getElementById('exam-subject').value.trim(),
+          formUrl: document.getElementById('exam-form-url').value.trim(),
+          examDurationMin: Number(document.getElementById('exam-duration').value),
+          maxLeaveSec: Number(document.getElementById('exam-max-leave').value),
+          isActive: document.getElementById('exam-active').checked
+        };
+        const res = editId
+          ? await api('updateExam', { examId: editId, ...payload })
+          : await api('createExam', payload);
+        if (!res.ok) { showToast(res.error, 'error'); return; }
+        closeExamModal();
+        showToast(editId ? 'อัปเดตห้องสอบเรียบร้อย' : 'สร้างห้องสอบใหม่เรียบร้อย', 'success');
+        refreshTeacherExams();
+      });
+
+      document.getElementById('teacher-exams-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const id = btn.dataset.id;
+        const ex = state.teacherExams.find(x => x.examId === id);
+        if (!ex) return;
+
+        if (act === 'open-logs') {
+          state.currentLogExamId = id;
+          document.getElementById('select-log-exam').value = id;
+          switchTeacherTab('logs');
+        } else if (act === 'copy-link') {
+          copyText(getExamShareUrl(id));
+        } else if (act === 'show-qr') {
+          const shareUrl = getExamShareUrl(id);
+          document.getElementById('qr-modal-title').textContent = ex.subjectName;
+          document.getElementById('qr-modal-code').textContent = 'รหัสห้องสอบ: ' + id;
+          document.getElementById('qr-share-url').value = shareUrl;
+          const qrBox = document.getElementById('qr-code-box');
+          qrBox.innerHTML = '';
+          if (window.QRCode) {
+            new QRCode(qrBox, { text: shareUrl, width: 180, height: 180 });
+          } else {
+            qrBox.textContent = shareUrl;
+          }
+          document.getElementById('modal-qr').classList.remove('hidden');
+        } else if (act === 'test-exam') {
+          openStudentExamRoom(id);
+        } else if (act === 'edit-exam') {
+          document.getElementById('exam-edit-id').value = ex.examId;
+          document.getElementById('exam-subject').value = ex.subjectName;
+          document.getElementById('exam-form-url').value = ex.formUrl;
+          document.getElementById('exam-duration').value = ex.examDurationMin;
+          document.getElementById('exam-max-leave').value = ex.maxLeaveSec;
+          document.getElementById('exam-active').checked = ex.isActive;
+          document.getElementById('modal-exam-title').textContent = 'แก้ไขห้องสอบ: ' + ex.examId;
+          document.getElementById('modal-exam-form').classList.remove('hidden');
+        } else if (act === 'del-exam') {
+          openConfirmModal('ยืนยันลบห้องสอบ', 'ต้องการลบห้องสอบ "' + ex.subjectName + '" หรือไม่?', async () => {
+            const res = await api('deleteExam', { examId: id });
+            if (!res.ok) { showToast(res.error, 'error'); return; }
+            showToast('ลบห้องสอบเรียบร้อยแล้ว', 'success');
+            refreshTeacherExams();
+          });
+        }
+      });
+
+      document.getElementById('btn-copy-qr-url').addEventListener('click', () => {
+        copyText(document.getElementById('qr-share-url').value);
+      });
+      document.getElementById('btn-close-qr').addEventListener('click', () => {
+        document.getElementById('modal-qr').classList.add('hidden');
+      });
+
+      // Teacher Logs Controls
+      document.getElementById('select-log-exam').addEventListener('change', (e) => {
+        loadExamLogs(e.target.value);
+      });
+      document.getElementById('btn-refresh-logs').addEventListener('click', () => {
+        loadExamLogs(state.currentLogExamId);
+      });
+      document.getElementById('filter-log-search').addEventListener('input', renderExamLogs);
+      document.getElementById('btn-export-csv').addEventListener('click', exportLogsToCsv);
+
+      document.getElementById('toggle-auto-refresh').addEventListener('change', (e) => {
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        if (e.target.checked) {
+          state.autoRefreshTimer = setInterval(() => {
+            if (!document.getElementById('teacher-panel-logs').classList.contains('hidden') && state.currentLogExamId) {
+              loadExamLogs(state.currentLogExamId);
+            }
+          }, 10000);
+        }
+      });
+
+      document.getElementById('teacher-logs-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        if (btn.dataset.act === 'copy-pin') {
+          copyText(btn.dataset.pin);
+        } else if (btn.dataset.act === 'view-timeline') {
+          const log = state.currentLogs.find(l => l.logId === btn.dataset.id);
+          if (!log) return;
+          document.getElementById('timeline-title').textContent = log.studentName + ' (' + log.studentClass + ' เลขที่ ' + log.studentNo + ')';
+          document.getElementById('timeline-sub').textContent = 'รหัส Log: ' + log.logId;
+          const body = document.getElementById('timeline-body');
+          const events = log.eventHistory || [];
+          body.innerHTML = events.length ? events.map(ev => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div class="font-mono text-[11px] text-slate-400">${formatDateTime(ev.at)}</div>
+              <div class="text-slate-800 font-medium mt-0.5">${escapeHtml(ev.detail)}</div>
+            </div>
+          `).join('') : '<div class="text-xs text-slate-400 text-center py-6">ไม่มีรายการเหตุการณ์</div>';
+          document.getElementById('modal-timeline').classList.remove('hidden');
+        }
+      });
+      document.getElementById('btn-close-timeline').addEventListener('click', () => {
+        document.getElementById('modal-timeline').classList.add('hidden');
+      });
+
+      // Student Registration & Exam Flow
+      document.getElementById('btn-student-back-home').addEventListener('click', () => {
+        if (state.user) {
+          if (state.user.role === 'admin') loadAdminDashboard();
+          else loadTeacherDashboard();
+        } else {
+          showView('view-login');
+        }
+      });
+
+      document.getElementById('form-student-start').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('student-start-error');
+        errBox.classList.add('hidden');
+        const studentName = document.getElementById('st-name').value.trim();
+        const studentClass = document.getElementById('st-class').value.trim();
+        const studentNo = document.getElementById('st-no').value.trim();
+
+        const res = await api('startExam', {
+          examId: state.studentExam.examId,
+          studentName, studentClass, studentNo
+        });
+        if (!res.ok) {
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        state.studentSession = {
+          ...res.session,
+          studentName, studentClass, studentNo
+        };
+        state.examEndAt = Date.now() + (state.studentExam.examDurationMin * 60 * 1000);
+        persistStudentSession();
+
+        document.getElementById('student-pre-exam').classList.add('hidden');
+        document.getElementById('student-active-exam').classList.remove('hidden');
+        updateStudentTopBar();
+
+        if (res.session.status === 'LOCKED_1' || res.session.status === 'LOCKED_2' || res.session.status === 'PERMANENT_LOCK') {
+          showLockOverlay(res.session.status);
+          return;
+        }
+
+        requestSafeFullscreen();
+        loadExamIframe(res.session.formUrl);
+        startExamTimers();
+      });
+
+      // Fullscreen Re-enter
+      document.getElementById('btn-reenter-fullscreen').addEventListener('click', () => {
+        requestSafeFullscreen();
+        document.getElementById('overlay-fullscreen').classList.add('hidden');
+      });
+
+      // Demo Simulate Leave
+      document.getElementById('btn-demo-sim-leave').addEventListener('click', () => {
+        state.isSimulatingLeave = true;
+        document.getElementById('demo-leave-countdown').textContent = state.studentSession.remainingLeaveSec;
+        document.getElementById('overlay-demo-leave').classList.remove('hidden');
+        startLeaveCountdown('จำลองสลับแท็บ (Demo)');
+      });
+      document.getElementById('btn-demo-return-exam').addEventListener('click', () => {
+        state.isSimulatingLeave = false;
+        document.getElementById('overlay-demo-leave').classList.add('hidden');
+        stopLeaveCountdown(true);
+      });
+
+      // Unlock PIN Submit
+      document.getElementById('form-unlock-pin').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('unlock-pin-error');
+        errBox.classList.add('hidden');
+        const pin = document.getElementById('input-unlock-pin').value.trim();
+        if (pin.length !== 6) {
+          errBox.textContent = 'กรุณากรอกรหัส PIN ให้ครบ 6 หลัก';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const res = await api('verifyUnlockPin', { logId: state.studentSession.logId, pin });
+        if (!res.ok) {
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        state.studentSession.status = 'IN_PROGRESS';
+        state.studentSession.unlockCount = res.unlockCount;
+        state.studentSession.remainingLeaveSec = res.remainingLeaveSec;
+        state.studentSession.formUrl = res.formUrl;
+        persistStudentSession();
+
+        document.getElementById('overlay-locked').classList.add('hidden');
+        updateStudentTopBar();
+        requestSafeFullscreen();
+        loadExamIframe(res.formUrl);
+        startExamTimers();
+        showToast('ปลดล็อกครั้งที่ ' + res.unlockCount + ' สำเร็จ! เหลือเวลาออกนอกเว็บ ' + res.remainingLeaveSec + ' วินาที', 'success');
+      });
+
+      document.getElementById('btn-lock-back-demo').addEventListener('click', () => {
+        exitSafeFullscreen();
+        document.getElementById('overlay-locked').classList.add('hidden');
+        if (state.user && state.user.role === 'teacher') {
+          loadTeacherDashboard().then(() => {
+            state.currentLogExamId = state.studentExam.examId;
+            switchTeacherTab('logs');
+          });
+        } else {
+          showView('view-login');
+          showToast('เข้าสู่ระบบด้วย teacher1 / 123456 เพื่อดูรหัส PIN สุ่ม 6 หลักในหน้า Log', 'info');
+        }
+      });
+
+      // Exit Exam Modal ("ส่งข้อสอบแล้ว")
+      document.getElementById('btn-open-exit-exam').addEventListener('click', () => {
+        document.getElementById('input-exit-confirm').value = '';
+        document.getElementById('btn-confirm-exit-exam').disabled = true;
+        document.getElementById('modal-exit-exam').classList.remove('hidden');
+      });
+      document.getElementById('btn-cancel-exit-exam').addEventListener('click', () => {
+        document.getElementById('modal-exit-exam').classList.add('hidden');
+      });
+      document.getElementById('input-exit-confirm').addEventListener('input', (e) => {
+        document.getElementById('btn-confirm-exit-exam').disabled = e.target.value.trim() !== 'ส่งข้อสอบแล้ว';
+      });
+      document.getElementById('btn-confirm-exit-exam').addEventListener('click', () => {
+        if (document.getElementById('input-exit-confirm').value.trim() !== 'ส่งข้อสอบแล้ว') return;
+        completeExamFlow('COMPLETED');
+      });
+
+      document.getElementById('btn-finished-home').addEventListener('click', () => {
+        if (state.user) {
+          if (state.user.role === 'admin') loadAdminDashboard();
+          else loadTeacherDashboard();
+        } else {
+          showView('view-login');
+        }
+      });
+
+      // Generic Confirm Modal
+      document.getElementById('btn-confirm-no').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        if (typeof confirmCallback === 'function') confirmCallback();
+        confirmCallback = null;
+      });
+
+      // API URL Config Modal
+      document.getElementById('btn-open-api-config').addEventListener('click', () => {
+        document.getElementById('input-api-url').value = getActiveApiUrl();
+        document.getElementById('modal-api-config').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-api-config').addEventListener('click', () => {
+        document.getElementById('modal-api-config').classList.add('hidden');
+      });
+      document.getElementById('btn-save-api-config').addEventListener('click', () => {
+        const val = document.getElementById('input-api-url').value.trim();
+        if (val) storage.set('eg_api_url_override', val);
+        else storage.remove('eg_api_url_override');
+        document.getElementById('modal-api-config').classList.add('hidden');
+        storage.remove('eg_token');
+        initApp();
+        showToast(val ? 'เชื่อมต่อ Apps Script API แล้ว' : 'กลับสู่โหมดทดลองใช้งาน (Demo Mode)', 'success');
+      });
+    }
+
+    /* -------------------- App Initialization -------------------- */
+    async function initApp() {
+      const demo = isDemoMode();
+      document.getElementById('demo-banner').classList.toggle('hidden', !demo);
+      document.getElementById('demo-quick-logins').classList.toggle('hidden', !demo);
+      document.getElementById('btn-demo-student-quick').classList.toggle('hidden', !demo);
+      document.getElementById('connection-badge').innerHTML = demo
+        ? '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Demo Mode'
+        : '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Connected to Apps Script';
+
+      // ตรวจสอบพารามิเตอร์ ?exam=... หรือ #exam=... สำหรับนักเรียน
+      const params = new URLSearchParams(window.location.search);
+      let examParam = params.get('exam');
+      if (!examParam && window.location.hash.startsWith('#exam=')) {
+        examParam = decodeURIComponent(window.location.hash.slice(6));
+      }
+      if (examParam) {
+        await openStudentExamRoom(examParam);
+        return;
+      }
+
+      // ตรวจสอบเซสชันเดิมของ Admin / ครู
+      const token = storage.get('eg_token');
+      if (token) {
+        const me = await api('me');
+        if (me.ok && me.user) {
+          state.user = me.user;
+          if (me.user.role === 'admin') await loadAdminDashboard();
+          else await loadTeacherDashboard();
+          return;
+        }
+        storage.remove('eg_token');
+      }
+
+      showView('view-login');
+    }
+
+    bindEvents();
+    initApp();
+  </script>
+</body>
+</html>
