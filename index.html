@@ -359,7 +359,7 @@
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5 mb-5">
           <div class="font-semibold text-slate-900">กติกาการเข้าสอบ:</div>
-          <p>1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ</p>
+          <p id="pre-exam-rule-fs">1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ</p>
           <p>2. หากสลับแท็บ ย่อหน้าต่าง หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
           <p>3. หากเวลาสะสมหมด ระบบจะ<strong>ล็อกห้องสอบทันที</strong> ต้องให้ครูกรอกรหัสสุ่ม 6 หลักเพื่อปลดล็อก (ปลดล็อกได้สูงสุด 2 ครั้ง โดยเวลาจะลดลงครึ่งหนึ่งทุกรอบ)</p>
           <p>4. เมื่อกดส่ง Google Form เสร็จ ให้กดปุ่ม "ออกจากห้องสอบ" แล้วพิมพ์คำว่า <strong>ส่งข้อสอบแล้ว</strong></p>
@@ -456,10 +456,14 @@
           <i data-lucide="maximize-2" class="w-8 h-8"></i>
         </div>
         <h2 class="text-xl font-bold text-slate-900">กรุณาเปิดโหมดเต็มหน้าจอ</h2>
-        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+        <p id="fs-overlay-desc" class="text-sm text-slate-600 mt-2 leading-relaxed">
           ระบบตรวจพบว่าคุณออกจากโหมดเต็มหน้าจอ (Full Screen) <br />
           <span class="text-amber-700 font-medium">ยังไม่หักเวลาออกนอกเว็บ</span> แต่ต้องกลับเข้าสู่โหมดเต็มหน้าจอเพื่อทำข้อสอบต่อ
         </p>
+        <div id="fs-overlay-countdown-box" class="hidden mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3">
+          <div class="text-xs font-semibold text-rose-700">กำลังนับถอยหลังเวลาสะสม</div>
+          <div id="fs-overlay-countdown" class="text-3xl font-mono font-extrabold text-rose-600 mt-0.5">20 วิ</div>
+        </div>
         <button id="btn-reenter-fullscreen" type="button" class="mt-6 w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2 cursor-pointer">
           <i data-lucide="maximize" class="w-4 h-4"></i>
           <span>กลับเข้าสู่โหมดเต็มหน้าจอ</span>
@@ -573,10 +577,23 @@
             <input id="exam-max-leave" type="number" min="4" max="600" required value="20" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-          <input id="exam-active" type="checkbox" checked class="rounded text-indigo-600" />
-          <span>เปิดรับการสอบทันที</span>
-        </label>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-slate-800">นับเวลาถอยหลังทันทีเมื่อออกจาก Full Screen</div>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">เมื่อเปิด: กดออกจากเต็มจอ (Esc) จะเริ่มหักเวลาสะสมทันที / เมื่อปิด: ขึ้นเตือนบังข้อสอบอย่างเดียว (หักเฉพาะตอนสลับแท็บหรือย่อหน้าต่าง)</p>
+          </div>
+          <label for="exam-count-fs" class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="exam-count-fs" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-400 peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+        <div class="flex items-center justify-between gap-3 px-1">
+          <span class="text-sm font-medium text-slate-700">เปิดรับการสอบทันที</span>
+          <label for="exam-active" class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="exam-active" type="checkbox" checked class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-focus:ring-2 peer-focus:ring-emerald-400 peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
         <div class="pt-2 flex justify-end gap-2">
           <button id="btn-cancel-exam-modal" type="button" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
           <button id="btn-save-exam" type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">บันทึกห้องสอบ</button>
@@ -754,6 +771,7 @@
               formUrl: 'DEMO_FORM',
               examDurationMin: 30,
               maxLeaveSec: 12,
+              countFullscreenExit: false,
               isActive: true,
               createdAt: new Date().toISOString()
             }
@@ -871,6 +889,7 @@
           formUrl: String(payload.formUrl || '').trim(),
           examDurationMin: Math.max(1, parseInt(payload.examDurationMin, 10) || 45),
           maxLeaveSec: Math.max(4, parseInt(payload.maxLeaveSec, 10) || 20),
+          countFullscreenExit: Boolean(payload.countFullscreenExit),
           isActive: payload.isActive !== false,
           createdAt: new Date().toISOString()
         };
@@ -886,6 +905,7 @@
         if (payload.formUrl !== undefined) ex.formUrl = payload.formUrl;
         if (payload.examDurationMin !== undefined) ex.examDurationMin = Number(payload.examDurationMin);
         if (payload.maxLeaveSec !== undefined) ex.maxLeaveSec = Number(payload.maxLeaveSec);
+        if (payload.countFullscreenExit !== undefined) ex.countFullscreenExit = Boolean(payload.countFullscreenExit);
         if (payload.isActive !== undefined) ex.isActive = Boolean(payload.isActive);
         saveDemoDb(db);
         return { ok: true };
@@ -914,7 +934,8 @@
             teacherName: ex.teacherName,
             subjectName: ex.subjectName,
             examDurationMin: ex.examDurationMin,
-            maxLeaveSec: ex.maxLeaveSec
+            maxLeaveSec: ex.maxLeaveSec,
+            countFullscreenExit: Boolean(ex.countFullscreenExit)
           }
         };
       }
@@ -1307,6 +1328,11 @@
                   <strong class="text-amber-700 ml-1">${ex.maxLeaveSec} วินาที</strong>
                 </div>
               </div>
+              <div class="mt-2.5 text-[11px] flex items-center gap-1.5">
+                ${ex.countFullscreenExit
+                  ? '<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-medium">หลุด Full Screen = นับเวลาถอยหลังทันที</span>'
+                  : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">หลุด Full Screen = เตือนอย่างเดียว (นับเมื่อย่อ/สลับหน้าต่าง)</span>'}
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
               <button data-act="open-logs" data-id="${escapeHtml(ex.examId)}" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">ดู Log & PIN</button>
@@ -1489,6 +1515,9 @@
       document.getElementById('pre-exam-teacher').textContent = 'ผู้สอน: ' + res.exam.teacherName + ' • รหัสห้องสอบ: ' + res.exam.examId;
       document.getElementById('pre-exam-duration').textContent = res.exam.examDurationMin + ' นาที';
       document.getElementById('pre-exam-leave').textContent = res.exam.maxLeaveSec + ' วินาที';
+      document.getElementById('pre-exam-rule-fs').innerHTML = res.exam.countFullscreenExit
+        ? '1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจากเต็มหน้าจอ ระบบจะบังข้อสอบและ<strong class="text-rose-700">เริ่มนับถอยหลังเวลาสะสมทันที</strong>'
+        : '1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ (ยังไม่หักเวลา จะหักเมื่อสลับแท็บหรือย่อหน้าต่าง)';
 
       // ตรวจสอบว่าเคยถูกล็อกค้างไว้ในเครื่องนี้หรือไม่ (ป้องกันกด F5 รีเฟรช)
       let saved = null;
@@ -1636,6 +1665,8 @@
         if (state.isSimulatingLeave) {
           document.getElementById('demo-leave-countdown').textContent = state.studentSession.remainingLeaveSec;
         }
+        const fsCd = document.getElementById('fs-overlay-countdown');
+        if (fsCd) fsCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
         if (state.studentSession.remainingLeaveSec <= 0) {
           stopLeaveCountdown(false);
           triggerStudentLock();
@@ -1772,19 +1803,33 @@
     /* -------------------- Proctoring Browser Listeners -------------------- */
     document.addEventListener('fullscreenchange', () => {
       if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      const countOnFs = Boolean(state.studentExam && state.studentExam.countFullscreenExit);
       if (!document.fullscreenElement) {
-        // กดออกจาก Full Screen -> แสดงคำเตือนบังข้อสอบ (ยังไม่หักเวลาออกนอกเว็บ)
         state.studentSession.fullscreenExitCount += 1;
         persistStudentSession();
+        const descEl = document.getElementById('fs-overlay-desc');
+        const cdBox = document.getElementById('fs-overlay-countdown-box');
+        if (countOnFs) {
+          descEl.innerHTML = 'ระบบตรวจพบว่าคุณออกจากโหมดเต็มหน้าจอ (Full Screen) <br /><span class="text-rose-600 font-semibold">กำลังนับถอยหลังเวลาสะสมทันที</span> กรุณากลับเข้าสู่โหมดเต็มหน้าจอโดยด่วน';
+          document.getElementById('fs-overlay-countdown').textContent = state.studentSession.remainingLeaveSec + ' วิ';
+          cdBox.classList.remove('hidden');
+          startLeaveCountdown('ออกจากโหมดเต็มหน้าจอ (Full Screen)');
+        } else {
+          descEl.innerHTML = 'ระบบตรวจพบว่าคุณออกจากโหมดเต็มหน้าจอ (Full Screen) <br /><span class="text-amber-700 font-medium">ยังไม่หักเวลาออกนอกเว็บ</span> แต่ต้องกลับเข้าสู่โหมดเต็มหน้าจอเพื่อทำข้อสอบต่อ';
+          cdBox.classList.add('hidden');
+        }
         document.getElementById('overlay-fullscreen').classList.remove('hidden');
         api('syncExamLog', {
           logId: state.studentSession.logId,
           fullscreenExitCount: state.studentSession.fullscreenExitCount,
           eventType: 'EXIT_FULLSCREEN',
-          eventDetail: 'ออกจากโหมดเต็มหน้าจอ (ครั้งที่ ' + state.studentSession.fullscreenExitCount + ')'
+          eventDetail: 'ออกจากโหมดเต็มหน้าจอ (ครั้งที่ ' + state.studentSession.fullscreenExitCount + (countOnFs ? ' — เริ่มนับเวลาถอยหลังทันที)' : ')')
         });
       } else {
         document.getElementById('overlay-fullscreen').classList.add('hidden');
+        if (countOnFs && state.isLeaving && !document.hidden) {
+          stopLeaveCountdown(true);
+        }
       }
     });
 
@@ -1977,6 +2022,7 @@
         document.getElementById('exam-edit-id').value = '';
         document.getElementById('exam-duration').value = 45;
         document.getElementById('exam-max-leave').value = 20;
+        document.getElementById('exam-count-fs').checked = false;
         document.getElementById('exam-active').checked = true;
         document.getElementById('modal-exam-title').textContent = 'สร้างห้องสอบใหม่';
         document.getElementById('modal-exam-form').classList.remove('hidden');
@@ -1993,6 +2039,7 @@
           formUrl: document.getElementById('exam-form-url').value.trim(),
           examDurationMin: Number(document.getElementById('exam-duration').value),
           maxLeaveSec: Number(document.getElementById('exam-max-leave').value),
+          countFullscreenExit: document.getElementById('exam-count-fs').checked,
           isActive: document.getElementById('exam-active').checked
         };
         const res = editId
@@ -2039,6 +2086,7 @@
           document.getElementById('exam-form-url').value = ex.formUrl;
           document.getElementById('exam-duration').value = ex.examDurationMin;
           document.getElementById('exam-max-leave').value = ex.maxLeaveSec;
+          document.getElementById('exam-count-fs').checked = Boolean(ex.countFullscreenExit);
           document.getElementById('exam-active').checked = ex.isActive;
           document.getElementById('modal-exam-title').textContent = 'แก้ไขห้องสอบ: ' + ex.examId;
           document.getElementById('modal-exam-form').classList.remove('hidden');
@@ -2158,6 +2206,9 @@
       document.getElementById('btn-reenter-fullscreen').addEventListener('click', () => {
         requestSafeFullscreen();
         document.getElementById('overlay-fullscreen').classList.add('hidden');
+        if (state.studentExam && state.studentExam.countFullscreenExit && state.isLeaving && !document.hidden) {
+          stopLeaveCountdown(true);
+        }
       });
 
       // Demo Simulate Leave
