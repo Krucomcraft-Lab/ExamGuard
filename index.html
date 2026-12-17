@@ -145,7 +145,11 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="btn-admin-chpass" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
+          <button id="btn-admin-to-exams" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span>จัดการข้อสอบของฉัน</span>
+          </button>
+          <button id="btn-admin-chpass" type="button" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
             เปลี่ยนรหัสผ่าน
           </button>
           <button id="btn-admin-logout" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold transition cursor-pointer">
@@ -223,6 +227,9 @@
         </div>
 
         <nav class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-teacher-to-admin" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">
+            จัดการบัญชีครู (Admin)
+          </button>
           <button id="tab-teacher-exams" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 cursor-pointer">
             ชุดข้อสอบของฉัน
           </button>
@@ -1220,6 +1227,7 @@
     /* -------------------- App State -------------------- */
     const state = {
       user: null,
+      lastStaffView: 'teacher',
       adminUsers: [],
       teacherExams: [],
       currentLogExamId: '',
@@ -1238,6 +1246,7 @@
 
     /* -------------------- Admin Logic -------------------- */
     async function loadAdminDashboard() {
+      state.lastStaffView = 'admin';
       showView('view-admin');
       document.getElementById('admin-user-label').textContent = state.user.displayName + ' (@' + state.user.username + ')';
       const res = await api('adminListUsers');
@@ -1281,8 +1290,10 @@
 
     /* -------------------- Teacher Logic -------------------- */
     async function loadTeacherDashboard() {
+      state.lastStaffView = 'teacher';
       showView('view-teacher');
       document.getElementById('teacher-user-label').textContent = state.user.displayName + ' (@' + state.user.username + ')';
+      document.getElementById('btn-teacher-to-admin').classList.toggle('hidden', !(state.user && state.user.role === 'admin'));
       await refreshTeacherExams();
     }
 
@@ -1937,6 +1948,14 @@
         showToast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว', 'success');
       });
 
+      // Switch between Admin Users & Exam Workspace (Admin can manage own exams too)
+      document.getElementById('btn-admin-to-exams').addEventListener('click', () => {
+        loadTeacherDashboard();
+      });
+      document.getElementById('btn-teacher-to-admin').addEventListener('click', () => {
+        if (state.user && state.user.role === 'admin') loadAdminDashboard();
+      });
+
       // Admin User CRUD
       document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminDashboard);
       document.getElementById('btn-open-create-user').addEventListener('click', () => {
@@ -2156,7 +2175,7 @@
       // Student Registration & Exam Flow
       document.getElementById('btn-student-back-home').addEventListener('click', () => {
         if (state.user) {
-          if (state.user.role === 'admin') loadAdminDashboard();
+          if (state.user.role === 'admin' && state.lastStaffView === 'admin') loadAdminDashboard();
           else loadTeacherDashboard();
         } else {
           showView('view-login');
@@ -2258,7 +2277,7 @@
       document.getElementById('btn-lock-back-demo').addEventListener('click', () => {
         exitSafeFullscreen();
         document.getElementById('overlay-locked').classList.add('hidden');
-        if (state.user && state.user.role === 'teacher') {
+        if (state.user && (state.user.role === 'teacher' || state.user.role === 'admin')) {
           loadTeacherDashboard().then(() => {
             state.currentLogExamId = state.studentExam.examId;
             switchTeacherTab('logs');
@@ -2288,7 +2307,7 @@
 
       document.getElementById('btn-finished-home').addEventListener('click', () => {
         if (state.user) {
-          if (state.user.role === 'admin') loadAdminDashboard();
+          if (state.user.role === 'admin' && state.lastStaffView === 'admin') loadAdminDashboard();
           else loadTeacherDashboard();
         } else {
           showView('view-login');
