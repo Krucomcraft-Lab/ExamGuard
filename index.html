@@ -542,10 +542,14 @@
           </div>
         </div>
 
+        <div id="pre-exam-multimonitor-warn" class="hidden mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2">
+          <i data-lucide="monitor-off" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <div><strong>ตรวจพบการต่อ 2 หน้าจอ (Extended Display):</strong> กรุณาปิดหน้าจอที่ 2 ก่อนเข้าสอบ หากดำเนินการต่อระบบจะบันทึกแจ้งเตือนไปยังครูผู้คุมสอบ</div>
+        </div>
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5 mb-5">
           <div class="font-semibold text-slate-900">กติกาการเข้าสอบ:</div>
           <p id="pre-exam-rule-fs">1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ</p>
-          <p>2. หากสลับแท็บ ย่อหน้าต่าง แบ่งครึ่งหน้าจอ (Split-Screen) หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
+          <p id="pre-exam-rule-leave">2. หากสลับแท็บ ย่อหน้าต่าง แบ่งครึ่งหน้าจอ (Split-Screen) หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
           <p>3. หากเวลาสะสมหมด ระบบจะ<strong>ล็อกห้องสอบทันที</strong> ต้องให้ครูกรอกรหัสสุ่ม 6 หลักเพื่อปลดล็อก (ปลดล็อกได้สูงสุด 2 ครั้ง โดยเวลาจะลดลงครึ่งหนึ่งทุกรอบ)</p>
           <p>4. เมื่อกดส่ง Google Form เสร็จ ให้กดปุ่ม "ออกจากห้องสอบ" แล้วพิมพ์คำว่า <strong>ส่งข้อสอบแล้ว</strong></p>
         </div>
@@ -678,6 +682,24 @@
       </div>
     </div>
 
+    <!-- OVERLAY 1C: Mouse Outside Window (2nd Monitor Guard) -->
+    <div id="overlay-mouse-out" class="hidden fixed inset-0 z-[56] bg-rose-950/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 text-center shadow-2xl border-2 border-rose-500">
+        <div class="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="mouse-pointer-2" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-rose-700">ตรวจพบเมาส์ออกนอกหน้าจอสอบ</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          ระบบตรวจพบว่าเคอร์เซอร์เมาส์ออกนอกขอบหน้าต่างสอบ (เช่น เลื่อนไปจอที่ 2) <br />
+          <span class="text-rose-600 font-semibold">กำลังนับถอยหลังเวลาสะสมทันที</span> กรุณาเลื่อนเมาส์กลับเข้ามาในหน้าจอนี้
+        </p>
+        <div class="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3">
+          <div class="text-xs font-semibold text-rose-700">เวลาสะสมคงเหลือ</div>
+          <div id="mouse-overlay-countdown" class="text-3xl font-mono font-extrabold text-rose-600 mt-0.5">20 วิ</div>
+        </div>
+      </div>
+    </div>
+
     <!-- OVERLAY 2: Demo Simulated Leave Overlay -->
     <div id="overlay-demo-leave" class="hidden fixed inset-0 z-50 bg-rose-950/95 backdrop-blur-md flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-2xl p-6 text-center shadow-2xl border-2 border-rose-500">
@@ -798,6 +820,16 @@
           </div>
           <label for="exam-count-fs" class="relative inline-flex items-center cursor-pointer shrink-0">
             <input id="exam-count-fs" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-400 peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-slate-800">ป้องกันคอม 2 จอ (นับเวลาเมื่อเมาส์ออกนอกหน้าจอ)</div>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">เมื่อเปิด: แจ้งเตือนเมื่อต่อ 2 จอ และเริ่มหักเวลาสะสมหากเลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วิ (แนะนำสำหรับสอบบนคอมพิวเตอร์)</p>
+          </div>
+          <label for="exam-detect-mouse" class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="exam-detect-mouse" type="checkbox" class="sr-only peer" />
             <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-400 peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
           </label>
         </div>
@@ -986,6 +1018,7 @@
               examDurationMin: 30,
               maxLeaveSec: 12,
               countFullscreenExit: false,
+              detectMouseLeave: false,
               isActive: true,
               createdAt: new Date().toISOString()
             }
@@ -1104,6 +1137,7 @@
           examDurationMin: Math.max(1, parseInt(payload.examDurationMin, 10) || 45),
           maxLeaveSec: Math.max(4, parseInt(payload.maxLeaveSec, 10) || 20),
           countFullscreenExit: Boolean(payload.countFullscreenExit),
+          detectMouseLeave: Boolean(payload.detectMouseLeave),
           isActive: payload.isActive !== false,
           createdAt: new Date().toISOString()
         };
@@ -1120,6 +1154,7 @@
         if (payload.examDurationMin !== undefined) ex.examDurationMin = Number(payload.examDurationMin);
         if (payload.maxLeaveSec !== undefined) ex.maxLeaveSec = Number(payload.maxLeaveSec);
         if (payload.countFullscreenExit !== undefined) ex.countFullscreenExit = Boolean(payload.countFullscreenExit);
+        if (payload.detectMouseLeave !== undefined) ex.detectMouseLeave = Boolean(payload.detectMouseLeave);
         if (payload.isActive !== undefined) ex.isActive = Boolean(payload.isActive);
         saveDemoDb(db);
         return { ok: true };
@@ -1184,7 +1219,8 @@
             subjectName: ex.subjectName,
             examDurationMin: ex.examDurationMin,
             maxLeaveSec: ex.maxLeaveSec,
-            countFullscreenExit: Boolean(ex.countFullscreenExit)
+            countFullscreenExit: Boolean(ex.countFullscreenExit),
+            detectMouseLeave: Boolean(ex.detectMouseLeave)
           }
         };
       }
@@ -1505,6 +1541,9 @@
       examTimerInterval: null,
       leaveCountdownInterval: null,
       remoteUnlockPollInterval: null,
+      focusHeartbeatInterval: null,
+      mouseLeaveGraceTimer: null,
+      isMouseOutside: false,
       isSplitScreenBlocked: false,
       isLeaving: false,
       isSimulatingLeave: false,
@@ -1607,10 +1646,13 @@
                   <strong class="text-amber-700 ml-1">${ex.maxLeaveSec} วินาที</strong>
                 </div>
               </div>
-              <div class="mt-2.5 text-[11px] flex items-center gap-1.5">
+              <div class="mt-2.5 text-[11px] flex flex-wrap items-center gap-1.5">
                 ${ex.countFullscreenExit
-                  ? '<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-medium">หลุด Full Screen = นับเวลาถอยหลังทันที</span>'
-                  : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">หลุด Full Screen = เตือนอย่างเดียว (นับเมื่อย่อ/สลับหน้าต่าง)</span>'}
+                  ? '<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-medium">หลุด Full Screen = นับเวลาทันที</span>'
+                  : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">หลุด Full Screen = เตือนอย่างเดียว</span>'}
+                ${ex.detectMouseLeave
+                  ? '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">ป้องกัน 2 จอ / เมาส์ออกนอกจอ</span>'
+                  : ''}
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
@@ -1806,8 +1848,10 @@
       document.getElementById('student-finished').classList.add('hidden');
       document.getElementById('overlay-fullscreen').classList.add('hidden');
       document.getElementById('overlay-splitscreen').classList.add('hidden');
+      document.getElementById('overlay-mouse-out').classList.add('hidden');
       document.getElementById('overlay-locked').classList.add('hidden');
       state.isSplitScreenBlocked = false;
+      state.isMouseOutside = false;
       document.getElementById('overlay-demo-leave').classList.add('hidden');
       document.getElementById('student-start-error').classList.add('hidden');
 
@@ -1829,6 +1873,11 @@
       document.getElementById('pre-exam-rule-fs').innerHTML = res.exam.countFullscreenExit
         ? '1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจากเต็มหน้าจอ ระบบจะบังข้อสอบและ<strong class="text-rose-700">เริ่มนับถอยหลังเวลาสะสมทันที</strong>'
         : '1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ (ยังไม่หักเวลา จะหักเมื่อสลับแท็บหรือย่อหน้าต่าง)';
+      document.getElementById('pre-exam-rule-leave').innerHTML = res.exam.detectMouseLeave
+        ? '2. หากสลับแท็บ ย่อหน้าต่าง แบ่งครึ่งหน้าจอ หรือ<strong class="text-rose-700">เลื่อนเมาส์ออกนอกหน้าจอ (คอม 2 จอ)</strong> ระบบจะนับถอยหลังเวลาสะสมทันที'
+        : '2. หากสลับแท็บ ย่อหน้าต่าง แบ่งครึ่งหน้าจอ (Split-Screen) หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong>';
+      const isExtended = Boolean(window.screen && window.screen.isExtended === true);
+      document.getElementById('pre-exam-multimonitor-warn').classList.toggle('hidden', !(res.exam.detectMouseLeave && isExtended));
 
       // ตรวจสอบว่าเคยถูกล็อกค้างไว้ในเครื่องนี้หรือไม่ (ป้องกันกด F5 รีเฟรช)
       let saved = null;
@@ -1948,12 +1997,32 @@
       };
       updateClock();
       state.examTimerInterval = setInterval(updateClock, 1000);
+      // ชั้นที่ 1: เช็ก document.hasFocus() ทุก 0.5 วินาที (แก้เคสคลิกจอที่ 2 ขณะพิมพ์อยู่ใน Google Form iframe)
+      state.focusHeartbeatInterval = setInterval(() => {
+        if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+        if (!document.hasFocus()) {
+          if (!state.isLeaving) {
+            startLeaveCountdown('สลับโฟกัสไปจออื่นหรือโปรแกรมอื่น');
+          }
+        } else if (
+          state.isLeaving &&
+          !document.hidden &&
+          !state.isSimulatingLeave &&
+          !state.isSplitScreenBlocked &&
+          !state.isMouseOutside &&
+          !(state.studentExam && state.studentExam.countFullscreenExit && !document.fullscreenElement)
+        ) {
+          stopLeaveCountdown(true);
+        }
+      }, 500);
     }
 
     function clearExamIntervals() {
       if (state.examTimerInterval) { clearInterval(state.examTimerInterval); state.examTimerInterval = null; }
       if (state.leaveCountdownInterval) { clearInterval(state.leaveCountdownInterval); state.leaveCountdownInterval = null; }
       if (state.remoteUnlockPollInterval) { clearInterval(state.remoteUnlockPollInterval); state.remoteUnlockPollInterval = null; }
+      if (state.focusHeartbeatInterval) { clearInterval(state.focusHeartbeatInterval); state.focusHeartbeatInterval = null; }
+      if (state.mouseLeaveGraceTimer) { clearTimeout(state.mouseLeaveGraceTimer); state.mouseLeaveGraceTimer = null; }
     }
 
     function startLeaveCountdown(sourceReason) {
@@ -1981,6 +2050,8 @@
         if (fsCd) fsCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
         const spCd = document.getElementById('split-overlay-countdown');
         if (spCd) spCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
+        const msCd = document.getElementById('mouse-overlay-countdown');
+        if (msCd) msCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
         if (state.studentSession.remainingLeaveSec <= 0) {
           stopLeaveCountdown(false);
           triggerStudentLock();
@@ -2017,9 +2088,12 @@
       if (!state.studentSession) return;
       state.isSimulatingLeave = false;
       state.isSplitScreenBlocked = false;
+      state.isMouseOutside = false;
+      if (state.mouseLeaveGraceTimer) { clearTimeout(state.mouseLeaveGraceTimer); state.mouseLeaveGraceTimer = null; }
       document.getElementById('overlay-demo-leave').classList.add('hidden');
       document.getElementById('overlay-fullscreen').classList.add('hidden');
       document.getElementById('overlay-splitscreen').classList.add('hidden');
+      document.getElementById('overlay-mouse-out').classList.add('hidden');
       clearExamIframe();
 
       const res = await api('lockStudent', {
@@ -2111,8 +2185,10 @@
 
       document.getElementById('modal-exit-exam').classList.add('hidden');
       state.isSplitScreenBlocked = false;
+      state.isMouseOutside = false;
       document.getElementById('overlay-fullscreen').classList.add('hidden');
       document.getElementById('overlay-splitscreen').classList.add('hidden');
+      document.getElementById('overlay-mouse-out').classList.add('hidden');
       document.getElementById('overlay-locked').classList.add('hidden');
 
       if (state.studentSession) {
@@ -2239,6 +2315,38 @@
     }
 
     window.addEventListener('resize', evaluateSplitScreenState);
+
+    // ชั้นที่ 2: ตรวจจับเมาส์ออกนอกขอบหน้าจอเว็บ (เมื่อครูเปิดสวิตช์ป้องกันคอม 2 จอ)
+    document.documentElement.addEventListener('mouseleave', () => {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      if (!state.studentExam || !state.studentExam.detectMouseLeave) return;
+      if (state.mouseLeaveGraceTimer) clearTimeout(state.mouseLeaveGraceTimer);
+      state.mouseLeaveGraceTimer = setTimeout(() => {
+        if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+        state.isMouseOutside = true;
+        document.getElementById('mouse-overlay-countdown').textContent = state.studentSession.remainingLeaveSec + ' วิ';
+        document.getElementById('overlay-mouse-out').classList.remove('hidden');
+        startLeaveCountdown('เลื่อนเมาส์ออกนอกหน้าจอสอบ (คอม 2 จอ)');
+        api('syncExamLog', {
+          logId: state.studentSession.logId,
+          eventType: 'MOUSE_LEAVE',
+          eventDetail: 'ตรวจพบเมาส์ออกนอกขอบหน้าจอสอบเกิน 1.5 วินาที (เริ่มนับถอยหลังเวลาสะสม)'
+        });
+      }, 1500);
+    });
+
+    function handleMouseReturnedInside() {
+      if (state.mouseLeaveGraceTimer) { clearTimeout(state.mouseLeaveGraceTimer); state.mouseLeaveGraceTimer = null; }
+      if (state.isMouseOutside) {
+        state.isMouseOutside = false;
+        document.getElementById('overlay-mouse-out').classList.add('hidden');
+        if (!document.hidden && document.hasFocus() && !state.isSplitScreenBlocked && !state.isSimulatingLeave) {
+          stopLeaveCountdown(true);
+        }
+      }
+    }
+    document.documentElement.addEventListener('mouseenter', handleMouseReturnedInside);
+    document.getElementById('overlay-mouse-out').addEventListener('mousemove', handleMouseReturnedInside);
 
     window.addEventListener('focus', () => {
       if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS') return;
@@ -2421,6 +2529,7 @@
         document.getElementById('exam-duration').value = 45;
         document.getElementById('exam-max-leave').value = 20;
         document.getElementById('exam-count-fs').checked = false;
+        document.getElementById('exam-detect-mouse').checked = false;
         document.getElementById('exam-active').checked = true;
         document.getElementById('modal-exam-title').textContent = 'สร้างห้องสอบใหม่';
         document.getElementById('modal-exam-form').classList.remove('hidden');
@@ -2438,6 +2547,7 @@
           examDurationMin: Number(document.getElementById('exam-duration').value),
           maxLeaveSec: Number(document.getElementById('exam-max-leave').value),
           countFullscreenExit: document.getElementById('exam-count-fs').checked,
+          detectMouseLeave: document.getElementById('exam-detect-mouse').checked,
           isActive: document.getElementById('exam-active').checked
         };
         const res = editId
@@ -2485,6 +2595,7 @@
           document.getElementById('exam-duration').value = ex.examDurationMin;
           document.getElementById('exam-max-leave').value = ex.maxLeaveSec;
           document.getElementById('exam-count-fs').checked = Boolean(ex.countFullscreenExit);
+          document.getElementById('exam-detect-mouse').checked = Boolean(ex.detectMouseLeave);
           document.getElementById('exam-active').checked = ex.isActive;
           document.getElementById('modal-exam-title').textContent = 'แก้ไขห้องสอบ: ' + ex.examId;
           document.getElementById('modal-exam-form').classList.remove('hidden');
@@ -2612,6 +2723,13 @@
         requestSafeFullscreen();
         loadExamIframe(res.session.formUrl);
         startExamTimers();
+        if (window.screen && window.screen.isExtended === true) {
+          api('syncExamLog', {
+            logId: state.studentSession.logId,
+            eventType: 'MULTI_MONITOR',
+            eventDetail: 'ตรวจพบเครื่องนักเรียนเชื่อมต่อ 2 หน้าจอ (Extended Display) ขณะเริ่มสอบ'
+          });
+        }
       });
 
       // Fullscreen Re-enter
