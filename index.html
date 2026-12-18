@@ -481,9 +481,14 @@
 
         <!-- Log Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <input id="filter-log-search" type="text" placeholder="ค้นหาชื่อ-สกุล หรือห้อง..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <div class="text-xs text-slate-500">รหัส PIN 6 หลักจะแสดงเฉพาะรายการที่นักเรียนถูกล็อก และเปลี่ยนใหม่ทุกครั้ง</div>
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <select id="filter-log-class" aria-label="กรองตามห้องเรียน" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">ทุกห้องเรียน</option>
+              </select>
+              <input id="filter-log-search" type="text" placeholder="ค้นหาชื่อ-สกุล หรือเลขที่..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm flex-1 sm:w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="text-xs text-slate-500">เลือกกรองรายห้องได้ (CSV จะบันทึกเฉพาะห้องที่เลือก) และกดปลดล็อกระยะไกลหรือใช้ PIN 6 หลักได้</div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
@@ -495,7 +500,7 @@
                   <th class="px-4 py-3 font-semibold">หลุดเต็มจอ</th>
                   <th class="px-4 py-3 font-semibold">ปลดล็อก</th>
                   <th class="px-4 py-3 font-semibold">สถานะ</th>
-                  <th class="px-4 py-3 font-semibold">One-Time PIN</th>
+                  <th class="px-4 py-3 font-semibold">One-Time PIN / ปลดล็อก</th>
                   <th class="px-4 py-3 font-semibold text-right">ประวัติ</th>
                 </tr>
               </thead>
@@ -540,7 +545,7 @@
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5 mb-5">
           <div class="font-semibold text-slate-900">กติกาการเข้าสอบ:</div>
           <p id="pre-exam-rule-fs">1. ระบบจะเปิดโหมดเต็มหน้าจอ (Full Screen) หากกดออกจะขึ้นหน้าจอแจ้งเตือนบังข้อสอบ</p>
-          <p>2. หากสลับแท็บ ย่อหน้าต่าง หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
+          <p>2. หากสลับแท็บ ย่อหน้าต่าง แบ่งครึ่งหน้าจอ (Split-Screen) หรือสลับโปรแกรม ระบบจะ<strong>นับถอยหลังเวลาสะสมทันที</strong></p>
           <p>3. หากเวลาสะสมหมด ระบบจะ<strong>ล็อกห้องสอบทันที</strong> ต้องให้ครูกรอกรหัสสุ่ม 6 หลักเพื่อปลดล็อก (ปลดล็อกได้สูงสุด 2 ครั้ง โดยเวลาจะลดลงครึ่งหนึ่งทุกรอบ)</p>
           <p>4. เมื่อกดส่ง Google Form เสร็จ ให้กดปุ่ม "ออกจากห้องสอบ" แล้วพิมพ์คำว่า <strong>ส่งข้อสอบแล้ว</strong></p>
         </div>
@@ -651,6 +656,28 @@
       </div>
     </div>
 
+    <!-- OVERLAY 1B: Split-Screen / Window Resize Warning -->
+    <div id="overlay-splitscreen" class="hidden fixed inset-0 z-[55] bg-rose-950/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 text-center shadow-2xl border-2 border-rose-500">
+        <div class="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="columns-2" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-rose-700">ตรวจพบการแบ่งครึ่งหน้าจอ / ย่อขนาดหน้าต่าง</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          ไม่อนุญาตให้แบ่งหน้าจอหรือย่อขนาดหน้าต่างระหว่างสอบ <br />
+          <span class="text-rose-600 font-semibold">ระบบกำลังนับถอยหลังเวลาสะสมทันที</span> กรุณาขยายเต็มหน้าจอโดยด่วน
+        </p>
+        <div class="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3">
+          <div class="text-xs font-semibold text-rose-700">เวลาสะสมคงเหลือ</div>
+          <div id="split-overlay-countdown" class="text-3xl font-mono font-extrabold text-rose-600 mt-0.5">20 วิ</div>
+        </div>
+        <button id="btn-fix-splitscreen" type="button" class="mt-5 w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="maximize" class="w-4 h-4"></i>
+          <span>ขยายเต็มหน้าจอเพื่อทำข้อสอบต่อ</span>
+        </button>
+      </div>
+    </div>
+
     <!-- OVERLAY 2: Demo Simulated Leave Overlay -->
     <div id="overlay-demo-leave" class="hidden fixed inset-0 z-50 bg-rose-950/95 backdrop-blur-md flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-2xl p-6 text-center shadow-2xl border-2 border-rose-500">
@@ -689,6 +716,13 @@
             ยืนยันปลดล็อกสิทธิ์สอบ
           </button>
           <p id="lock-next-quota-note" class="text-[11px] text-slate-500 text-center"></p>
+          <div class="pt-2 border-t border-slate-200">
+            <button id="btn-check-remote-unlock" type="button" class="w-full py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>ตรวจสอบการปลดล็อกระยะไกลจากคุณครู</span>
+            </button>
+            <p class="text-[11px] text-slate-400 text-center mt-1">ระบบตรวจสอบสถานะปลดล็อกระยะไกลอัตโนมัติทุก 5 วินาที</p>
+          </div>
         </form>
 
         <!-- Permanent Lock Notice -->
@@ -1101,6 +1135,41 @@
         const logs = db.logs.filter(l => l.examId === payload.examId && l.teacherId === sessionUser.userId).slice().reverse();
         return { ok: true, logs };
       }
+      if (action === 'teacherRemoteUnlock') {
+        if (!sessionUser) return { ok: false, error: 'กรุณาเข้าสู่ระบบ' };
+        const log = db.logs.find(l => l.logId === payload.logId && l.teacherId === sessionUser.userId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ หรือคุณไม่มีสิทธิ์ปลดล็อก' };
+        if (log.status !== 'LOCKED_1' && log.status !== 'LOCKED_2') return { ok: false, error: 'สถานะปัจจุบันไม่สามารถปลดล็อกได้' };
+        const ex = db.exams.find(e => e.examId === log.examId);
+        const origMax = ex ? ex.maxLeaveSec : 20;
+        log.unlockCount += 1;
+        const firstHalf = Math.max(1, Math.floor(origMax / 2));
+        const granted = log.unlockCount === 1 ? firstHalf : Math.max(1, Math.floor(firstHalf / 2));
+        log.remainingLeaveSec = granted;
+        log.status = 'IN_PROGRESS';
+        log.currentUnlockPin = '';
+        log.pinFailCount = 0;
+        log.pinLockedUntil = 0;
+        log.eventHistory.push({
+          at: new Date().toISOString(),
+          type: 'REMOTE_UNLOCKED_' + log.unlockCount,
+          detail: 'ครูปลดล็อกระยะไกลครั้งที่ ' + log.unlockCount + ' สำเร็จ (ได้รับเวลาออกนอกเว็บ ' + granted + ' วินาที)'
+        });
+        saveDemoDb(db);
+        return { ok: true, unlockCount: log.unlockCount, remainingLeaveSec: granted };
+      }
+      if (action === 'checkLockStatus') {
+        const log = db.logs.find(l => l.logId === payload.logId);
+        if (!log) return { ok: false, error: 'ไม่พบข้อมูลการสอบ' };
+        const ex = log.status === 'IN_PROGRESS' ? db.exams.find(e => e.examId === log.examId) : null;
+        return {
+          ok: true,
+          status: log.status,
+          unlockCount: log.unlockCount,
+          remainingLeaveSec: log.remainingLeaveSec,
+          formUrl: ex ? ex.formUrl : ''
+        };
+      }
 
       // Public Student Endpoints
       if (action === 'getPublicExam') {
@@ -1435,6 +1504,8 @@
       studentSession: null,
       examTimerInterval: null,
       leaveCountdownInterval: null,
+      remoteUnlockPollInterval: null,
+      isSplitScreenBlocked: false,
       isLeaving: false,
       isSimulatingLeave: false,
       examEndAt: 0,
@@ -1591,6 +1662,7 @@
       const res = await api('getExamLogs', { examId });
       if (!res.ok) { showToast(res.error, 'error'); return; }
       state.currentLogs = res.logs || [];
+      populateLogClassFilter();
       renderExamLogs();
     }
 
@@ -1606,29 +1678,55 @@
       return map[status] || escapeHtml(status);
     }
 
-    function renderExamLogs() {
-      const q = (document.getElementById('filter-log-search').value || '').trim().toLowerCase();
-      const filtered = state.currentLogs.filter(l =>
-        !q ||
-        l.studentName.toLowerCase().includes(q) ||
-        l.studentClass.toLowerCase().includes(q) ||
-        l.studentNo.toLowerCase().includes(q)
-      );
+    function populateLogClassFilter() {
+      const sel = document.getElementById('filter-log-class');
+      const prev = sel.value;
+      const classes = Array.from(new Set(state.currentLogs.map(l => String(l.studentClass || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'th'));
+      sel.innerHTML = '<option value="">ทุกห้องเรียน (' + state.currentLogs.length + ' คน)</option>' +
+        classes.map(c => {
+          const count = state.currentLogs.filter(l => String(l.studentClass || '').trim() === c).length;
+          return `<option value="${escapeHtml(c)}">ห้อง ${escapeHtml(c)} (${count} คน)</option>`;
+        }).join('');
+      if (prev && classes.includes(prev)) sel.value = prev;
+    }
 
-      document.getElementById('log-kpi-progress').textContent = state.currentLogs.filter(l => l.status === 'IN_PROGRESS').length;
-      document.getElementById('log-kpi-done').textContent = state.currentLogs.filter(l => l.status === 'COMPLETED' || l.status === 'TIME_UP').length;
-      document.getElementById('log-kpi-locked').textContent = state.currentLogs.filter(l => l.status === 'LOCKED_1' || l.status === 'LOCKED_2').length;
-      document.getElementById('log-kpi-perm').textContent = state.currentLogs.filter(l => l.status === 'PERMANENT_LOCK').length;
+    function getFilteredLogs() {
+      const selectedClass = (document.getElementById('filter-log-class').value || '').trim();
+      const q = (document.getElementById('filter-log-search').value || '').trim().toLowerCase();
+      return state.currentLogs.filter(l => {
+        if (selectedClass && String(l.studentClass || '').trim() !== selectedClass) return false;
+        if (!q) return true;
+        return l.studentName.toLowerCase().includes(q) ||
+          l.studentClass.toLowerCase().includes(q) ||
+          l.studentNo.toLowerCase().includes(q);
+      });
+    }
+
+    function renderExamLogs() {
+      const selectedClass = (document.getElementById('filter-log-class').value || '').trim();
+      const classScope = selectedClass
+        ? state.currentLogs.filter(l => String(l.studentClass || '').trim() === selectedClass)
+        : state.currentLogs;
+      const filtered = getFilteredLogs();
+
+      document.getElementById('log-kpi-progress').textContent = classScope.filter(l => l.status === 'IN_PROGRESS').length;
+      document.getElementById('log-kpi-done').textContent = classScope.filter(l => l.status === 'COMPLETED' || l.status === 'TIME_UP').length;
+      document.getElementById('log-kpi-locked').textContent = classScope.filter(l => l.status === 'LOCKED_1' || l.status === 'LOCKED_2').length;
+      document.getElementById('log-kpi-perm').textContent = classScope.filter(l => l.status === 'PERMANENT_LOCK').length;
 
       const tbody = document.getElementById('teacher-logs-tbody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการเข้าสอบในวิชานี้</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการเข้าสอบตามเงื่อนไขที่เลือก</td></tr>';
         return;
       }
 
       tbody.innerHTML = filtered.map(l => {
-        const pinHtml = (l.status === 'LOCKED_1' || l.status === 'LOCKED_2') && l.currentUnlockPin
-          ? `<button data-act="copy-pin" data-pin="${escapeHtml(l.currentUnlockPin)}" type="button" class="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 hover:bg-amber-200 transition cursor-pointer" title="คลิกเพื่อคัดลอก PIN">${escapeHtml(l.currentUnlockPin)}</button>`
+        const isLocked = (l.status === 'LOCKED_1' || l.status === 'LOCKED_2');
+        const pinHtml = isLocked
+          ? `<div class="flex flex-wrap items-center gap-1.5">
+              ${l.currentUnlockPin ? `<button data-act="copy-pin" data-pin="${escapeHtml(l.currentUnlockPin)}" type="button" class="font-mono font-bold text-xs px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 hover:bg-amber-200 transition cursor-pointer" title="คลิกเพื่อคัดลอก PIN">${escapeHtml(l.currentUnlockPin)}</button>` : ''}
+              <button data-act="remote-unlock" data-id="${escapeHtml(l.logId)}" type="button" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer" title="ปลดล็อกให้นักเรียนทันทีจากหน้านี้">ปลดล็อกระยะไกล</button>
+            </div>`
           : '<span class="text-slate-300 text-xs">-</span>';
         return `
           <tr class="hover:bg-slate-50">
@@ -1654,10 +1752,12 @@
     }
 
     function exportLogsToCsv() {
-      if (!state.currentLogs.length) {
-        showToast('ยังไม่มีข้อมูล Log สำหรับบันทึก', 'warn');
+      const exportList = getFilteredLogs();
+      if (!exportList.length) {
+        showToast('ยังไม่มีข้อมูล Log ตามตัวกรองที่เลือกสำหรับบันทึก', 'warn');
         return;
       }
+      const selectedClass = (document.getElementById('filter-log-class').value || '').trim();
       const exam = state.teacherExams.find(e => e.examId === state.currentLogExamId);
       const subject = exam ? exam.subjectName : state.currentLogExamId;
       const statusThai = {
@@ -1669,7 +1769,7 @@
         PERMANENT_LOCK: 'หมดสิทธิ์สอบถาวร'
       };
       const headers = ['รหัสLog', 'รหัสวิชา', 'ชื่อวิชา', 'ชื่อ-สกุล', 'ห้อง', 'เลขที่', 'เวลาเริ่มสอบ', 'เวลาจบสอบ', 'ออกนอกเว็บ(ครั้ง)', 'ออกนอกเว็บสะสม(วินาที)', 'เวลาคงเหลือ(วินาที)', 'หลุดเต็มจอ(ครั้ง)', 'จำนวนปลดล็อก', 'สถานะ', 'รายละเอียดเหตุการณ์'];
-      const rows = state.currentLogs.map(l => {
+      const rows = exportList.map(l => {
         const hist = (l.eventHistory || []).map(ev => '[' + formatDateTime(ev.at) + '] ' + ev.detail).join(' | ');
         return [
           l.logId, l.examId, subject, l.studentName, l.studentClass, l.studentNo,
@@ -1684,7 +1784,8 @@
       const a = document.createElement('a');
       a.href = url;
       const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      a.download = 'ExamLog_' + state.currentLogExamId + '_' + dateTag + '.csv';
+      const classTag = selectedClass ? '_' + selectedClass.replace(/[^a-zA-Z0-9ก-๙_-]/g, '-') : '';
+      a.download = 'ExamLog_' + state.currentLogExamId + classTag + '_' + dateTag + '.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1704,7 +1805,9 @@
       document.getElementById('student-active-exam').classList.add('hidden');
       document.getElementById('student-finished').classList.add('hidden');
       document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-splitscreen').classList.add('hidden');
       document.getElementById('overlay-locked').classList.add('hidden');
+      state.isSplitScreenBlocked = false;
       document.getElementById('overlay-demo-leave').classList.add('hidden');
       document.getElementById('student-start-error').classList.add('hidden');
 
@@ -1850,6 +1953,7 @@
     function clearExamIntervals() {
       if (state.examTimerInterval) { clearInterval(state.examTimerInterval); state.examTimerInterval = null; }
       if (state.leaveCountdownInterval) { clearInterval(state.leaveCountdownInterval); state.leaveCountdownInterval = null; }
+      if (state.remoteUnlockPollInterval) { clearInterval(state.remoteUnlockPollInterval); state.remoteUnlockPollInterval = null; }
     }
 
     function startLeaveCountdown(sourceReason) {
@@ -1875,6 +1979,8 @@
         }
         const fsCd = document.getElementById('fs-overlay-countdown');
         if (fsCd) fsCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
+        const spCd = document.getElementById('split-overlay-countdown');
+        if (spCd) spCd.textContent = state.studentSession.remainingLeaveSec + ' วิ';
         if (state.studentSession.remainingLeaveSec <= 0) {
           stopLeaveCountdown(false);
           triggerStudentLock();
@@ -1910,8 +2016,10 @@
     async function triggerStudentLock() {
       if (!state.studentSession) return;
       state.isSimulatingLeave = false;
+      state.isSplitScreenBlocked = false;
       document.getElementById('overlay-demo-leave').classList.add('hidden');
       document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-splitscreen').classList.add('hidden');
       clearExamIframe();
 
       const res = await api('lockStudent', {
@@ -1961,7 +2069,37 @@
         document.getElementById('lock-next-quota-note').textContent =
           'หากครูปลดล็อกครั้งที่ ' + round + ' จะได้รับเวลาออกนอกเว็บเหลือ ' + nextSec + ' วินาที';
       }
+      if (state.remoteUnlockPollInterval) { clearInterval(state.remoteUnlockPollInterval); state.remoteUnlockPollInterval = null; }
+      if (!isPerm && state.studentSession && state.studentSession.logId) {
+        state.remoteUnlockPollInterval = setInterval(() => checkRemoteUnlockStatus(false), 5000);
+      }
       if (window.lucide) lucide.createIcons();
+    }
+
+    function applyStudentUnlock(res, sourceLabel) {
+      if (state.remoteUnlockPollInterval) { clearInterval(state.remoteUnlockPollInterval); state.remoteUnlockPollInterval = null; }
+      state.studentSession.status = 'IN_PROGRESS';
+      state.studentSession.unlockCount = res.unlockCount;
+      state.studentSession.remainingLeaveSec = res.remainingLeaveSec;
+      state.studentSession.formUrl = res.formUrl;
+      persistStudentSession();
+
+      document.getElementById('overlay-locked').classList.add('hidden');
+      updateStudentTopBar();
+      requestSafeFullscreen();
+      loadExamIframe(res.formUrl);
+      startExamTimers();
+      showToast(sourceLabel + ' ครั้งที่ ' + res.unlockCount + ' สำเร็จ! เหลือเวลาออกนอกเว็บ ' + res.remainingLeaveSec + ' วินาที', 'success');
+    }
+
+    async function checkRemoteUnlockStatus(showFeedback) {
+      if (!state.studentSession || (state.studentSession.status !== 'LOCKED_1' && state.studentSession.status !== 'LOCKED_2')) return;
+      const res = await api('checkLockStatus', { logId: state.studentSession.logId });
+      if (res && res.ok && res.status === 'IN_PROGRESS') {
+        applyStudentUnlock(res, 'คุณครูปลดล็อกระยะไกล');
+      } else if (showFeedback) {
+        showToast('ยังไม่ได้รับการปลดล็อกระยะไกล กรุณารอคุณครูหรือกรอกรหัส PIN', 'info');
+      }
     }
 
     async function completeExamFlow(reason) {
@@ -1972,7 +2110,9 @@
       exitSafeFullscreen();
 
       document.getElementById('modal-exit-exam').classList.add('hidden');
+      state.isSplitScreenBlocked = false;
       document.getElementById('overlay-fullscreen').classList.add('hidden');
+      document.getElementById('overlay-splitscreen').classList.add('hidden');
       document.getElementById('overlay-locked').classList.add('hidden');
 
       if (state.studentSession) {
@@ -2035,7 +2175,11 @@
         });
       } else {
         document.getElementById('overlay-fullscreen').classList.add('hidden');
-        if (countOnFs && state.isLeaving && !document.hidden) {
+        if (state.isSplitScreenBlocked) {
+          state.isSplitScreenBlocked = false;
+          document.getElementById('overlay-splitscreen').classList.add('hidden');
+        }
+        if (state.isLeaving && !document.hidden && !state.isSimulatingLeave) {
           stopLeaveCountdown(true);
         }
       }
@@ -2060,6 +2204,41 @@
         }
       }, 80);
     });
+
+    function isSplitScreenOrResized() {
+      if (document.fullscreenElement) return false;
+      const availW = (window.screen && (window.screen.availWidth || window.screen.width)) || 0;
+      const availH = (window.screen && (window.screen.availHeight || window.screen.height)) || 0;
+      if (!availW || !availH) return false;
+      const widthShrunk = window.innerWidth < availW * 0.85;
+      const desktopHeightShrunk = availW >= 768 && window.innerHeight < availH * 0.72;
+      return widthShrunk || desktopHeightShrunk;
+    }
+
+    function evaluateSplitScreenState() {
+      if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS' || state.isExitingIntentionally) return;
+      if (isSplitScreenOrResized()) {
+        if (!state.isSplitScreenBlocked) {
+          state.isSplitScreenBlocked = true;
+          document.getElementById('split-overlay-countdown').textContent = state.studentSession.remainingLeaveSec + ' วิ';
+          document.getElementById('overlay-splitscreen').classList.remove('hidden');
+          startLeaveCountdown('แบ่งครึ่งหน้าจอ / ย่อขนาดหน้าต่าง');
+          api('syncExamLog', {
+            logId: state.studentSession.logId,
+            eventType: 'SPLIT_SCREEN',
+            eventDetail: 'ตรวจพบการแบ่งครึ่งหน้าจอหรือย่อขนาดหน้าต่าง (' + window.innerWidth + 'x' + window.innerHeight + ')'
+          });
+        }
+      } else if (state.isSplitScreenBlocked) {
+        state.isSplitScreenBlocked = false;
+        document.getElementById('overlay-splitscreen').classList.add('hidden');
+        if (!document.hidden && !state.isSimulatingLeave) {
+          stopLeaveCountdown(true);
+        }
+      }
+    }
+
+    window.addEventListener('resize', evaluateSplitScreenState);
 
     window.addEventListener('focus', () => {
       if (!state.studentSession || state.studentSession.status !== 'IN_PROGRESS') return;
@@ -2333,6 +2512,7 @@
       document.getElementById('btn-refresh-logs').addEventListener('click', () => {
         loadExamLogs(state.currentLogExamId);
       });
+      document.getElementById('filter-log-class').addEventListener('change', renderExamLogs);
       document.getElementById('filter-log-search').addEventListener('input', renderExamLogs);
       document.getElementById('btn-export-csv').addEventListener('click', exportLogsToCsv);
 
@@ -2352,6 +2532,19 @@
         if (!btn) return;
         if (btn.dataset.act === 'copy-pin') {
           copyText(btn.dataset.pin);
+        } else if (btn.dataset.act === 'remote-unlock') {
+          const log = state.currentLogs.find(l => l.logId === btn.dataset.id);
+          if (!log) return;
+          openConfirmModal(
+            'ยืนยันปลดล็อกระยะไกล',
+            'ต้องการปลดล็อกสิทธิ์สอบให้ "' + log.studentName + '" (' + log.studentClass + ' เลขที่ ' + log.studentNo + ') ทันทีหรือไม่? (เวลาออกนอกเว็บจะลดลงครึ่งหนึ่งตามกติกา)',
+            async () => {
+              const res = await api('teacherRemoteUnlock', { logId: log.logId });
+              if (!res.ok) { showToast(res.error, 'error'); return; }
+              showToast('ปลดล็อกระยะไกลให้ ' + log.studentName + ' สำเร็จ (เหลือ ' + res.remainingLeaveSec + ' วิ)', 'success');
+              loadExamLogs(state.currentLogExamId);
+            }
+          );
         } else if (btn.dataset.act === 'view-timeline') {
           const log = state.currentLogs.find(l => l.logId === btn.dataset.id);
           if (!log) return;
@@ -2460,18 +2653,15 @@
           errBox.classList.remove('hidden');
           return;
         }
-        state.studentSession.status = 'IN_PROGRESS';
-        state.studentSession.unlockCount = res.unlockCount;
-        state.studentSession.remainingLeaveSec = res.remainingLeaveSec;
-        state.studentSession.formUrl = res.formUrl;
-        persistStudentSession();
+        applyStudentUnlock(res, 'ปลดล็อกด้วย PIN');
+      });
 
-        document.getElementById('overlay-locked').classList.add('hidden');
-        updateStudentTopBar();
+      document.getElementById('btn-fix-splitscreen').addEventListener('click', () => {
         requestSafeFullscreen();
-        loadExamIframe(res.formUrl);
-        startExamTimers();
-        showToast('ปลดล็อกครั้งที่ ' + res.unlockCount + ' สำเร็จ! เหลือเวลาออกนอกเว็บ ' + res.remainingLeaveSec + ' วินาที', 'success');
+        setTimeout(evaluateSplitScreenState, 200);
+      });
+      document.getElementById('btn-check-remote-unlock').addEventListener('click', () => {
+        checkRemoteUnlockStatus(true);
       });
 
       document.getElementById('btn-lock-back-demo').addEventListener('click', () => {
